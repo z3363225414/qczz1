@@ -66,6 +66,8 @@ export function plan(G, A, K) {
   // 队友 Kestrel：趁我们买东西，往中间搭路（9 格，从前台往北）
   G.b1.goto(sec('P02'), [[0.5, 18.5]], 'walk');
   G.b1.bridge(sec('P03'), [0, -1], 10, { hold: 'wool_blue', block: 'wool_blue' });
+  // 搭完就走到中间岛西边守着绿宝石（别挡在路口：我等下从这条路过去）
+  G.b1.goto(sec('U01'), [[0.5, 4.5], [-4.5, 1.5]], 'walk');
   // 绿队早就搭好了自家前台到中间岛的路（画面外）：Thistle 等下从这条路冲到中间岛
   G.helper.build(S('spawn').start, Array.from({ length: 10 }, (_, i) => [0, 0, -17 + i]), 'wool_green', { dt: 0.001, still: true });
 
@@ -153,9 +155,9 @@ export function plan(G, A, K) {
   me.hold(c0, 'sword_iron');
   walk(c0 + 0.1, [[-19.0, 0.5], [-17.5, 2.6], [-17.5, 4.0]], { pitch: -0.05, look: { at: G.r1, w: 4, vmax: 2.2 } });
   // 两人从红队岛里面跑回来：先到红队前台，再沿我搭的那条一格宽的路追（直线追会踩空掉下去）
-  tp(G.r1, sec('R05'), [-23.5, 1, -2.5]); tp(G.r2, sec('R05'), [-24.5, 1, 1.5]);
-  G.r1.goto(c0 + 0.1, [[-20.6, 0.4], [-17.6, 0.6]], 'sprint', { look: { at: me } });
-  G.r2.goto(c0 + 0.35, [[-20.8, 0.6], [-17.6, 0.5]], 'sprint', { look: { at: me } });
+  tp(G.r1, sec('R05'), [-20.5, 1, -3.5]); tp(G.r2, sec('R05'), [-20.5, 1, 3.5]);   // 床罩外面（床罩里面的格子会让人站到罩子顶上）
+  G.r1.goto(c0 + 0.1, [[-19.6, -0.4], [-17.6, 0.6]], 'sprint', { look: { at: me } });
+  G.r2.goto(c0 + 0.35, [[-19.6, 1.4], [-17.6, 0.5]], 'sprint', { look: { at: me } });
   G.r1.chase(c0 + 0.3, me, { dist: 1.7, gait: 'sprint', strafe: 0, until: sec('C02') + 1.2 });
   G.r2.chase(c0 + 0.6, me, { dist: 1.9, gait: 'sprint', strafe: 0, until: sec('C02') + 1.2 });
   const hitA = sec('C02') - 0.2, hitB = hitA + 0.55;

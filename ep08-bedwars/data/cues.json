@@ -115,6 +115,31 @@
   "scene": "mid"
  },
  {
+  "t": 160.08899999999997,
+  "sfx": "hit",
+  "scene": "mid"
+ },
+ {
+  "t": 160.38899999999998,
+  "sfx": "hit",
+  "scene": "mid"
+ },
+ {
+  "t": 160.83899999999997,
+  "sfx": "hit",
+  "scene": "mid"
+ },
+ {
+  "t": 160.88899999999998,
+  "sfx": "hit",
+  "scene": "mid"
+ },
+ {
+  "t": 161.38899999999998,
+  "sfx": "hit",
+  "scene": "mid"
+ },
+ {
   "t": 166.775,
   "sfx": "equip",
   "scene": "mid"
@@ -311,12 +336,22 @@
   "scene": "raid"
  },
  {
-  "t": 204.425,
+  "t": 204.36666666666667,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 206.74166666666667,
+  "t": 204.83333333333334,
+  "sfx": "break",
+  "scene": "raid"
+ },
+ {
+  "t": 206.59166666666667,
+  "sfx": "break",
+  "scene": "raid"
+ },
+ {
+  "t": 207.54999999999998,
   "sfx": "break",
   "scene": "raid"
  },
@@ -326,17 +361,17 @@
   "scene": "raid"
  },
  {
-  "t": 213.67499999999998,
+  "t": 213.68333333333334,
   "sfx": "shatter",
   "scene": "raid"
  },
  {
-  "t": 213.67499999999998,
+  "t": 213.68333333333334,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 213.77499999999998,
+  "t": 213.78333333333333,
   "sfx": "stamp",
   "scene": "raid"
  },
@@ -346,69 +381,89 @@
   "scene": "raid"
  },
  {
-  "t": 225.934,
+  "t": 226.183,
   "sfx": "score",
   "name": "duel",
   "scene": "counter"
  },
  {
-  "t": 229.40200000000002,
+  "t": 228.901,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 229.95200000000003,
+  "t": 229.251,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 230.20200000000003,
+  "t": 229.651,
+  "sfx": "hit",
+  "scene": "counter"
+ },
+ {
+  "t": 230.20100000000002,
+  "sfx": "hit",
+  "scene": "counter"
+ },
+ {
+  "t": 230.45100000000002,
   "sfx": "fall",
   "scene": "counter"
  },
  {
-  "t": 237.117,
+  "t": 237.367,
   "sfx": "swell",
   "scene": "counter"
  },
  {
-  "t": 244.505,
+  "t": 244.754,
   "sfx": "score",
   "name": "run",
   "scene": "final"
  },
  {
-  "t": 255.417,
+  "t": 255.26600000000002,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 255.717,
+  "t": 255.66600000000003,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 255.897,
+  "t": 255.96600000000004,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 256.377,
+  "t": 256.146,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 256.397,
+  "t": 256.41600000000005,
+  "sfx": "hit",
+  "scene": "final"
+ },
+ {
+  "t": 256.62600000000003,
+  "sfx": "hit",
+  "scene": "final"
+ },
+ {
+  "t": 256.646,
   "sfx": "kill",
   "scene": "final"
  },
  {
-  "t": 267.257,
+  "t": 267.507,
   "sfx": "confetti",
   "scene": "victory"
  },
  {
-  "t": 267.307,
+  "t": 267.557,
   "sfx": "score",
   "name": "outro",
   "scene": "victory"

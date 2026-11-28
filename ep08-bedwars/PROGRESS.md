@@ -46,5 +46,5 @@ cd models && curl -fsSLO https://github.com/k2-fsa/sherpa-onnx/releases/download
 - [x] 稿子：R06 改成说床被挖掉；加结束语 V05–V07；music_gain 0.6 → 0.3（`a159f4b`）→ 配音会话 01Gwq2xKHFzz41CTA2zAmRW5 配这 4 句
 - [x] 床模型按中心摆（之前偏出去一格多）；挖床有裂纹；拆床通道两格高；敌人真打（不横移、打中我）；中间岛和绿队正面交手；红队沿桥追；计分板按最终击杀（`3d4ea16`）
 - [x] audio.py：music_gain 管整条配乐，打印“说话时音乐比人声低多少 dB”（0.3 时 21 dB）（`21672f6`）
-- [ ] 4 句到齐 → `python3 tools/tts.py ep08-bedwars` → leveltest / smoothtest → cues → audio（看 dB）→ 封面 → 联系表 → `EP08: render-ready (v2)` 
-- [ ] 15 个渲染会话（render_parts.sh 已修好游离 HEAD 的推送）→ 拼接切段 → 提交 → 预览发用户
+- [x] 4 句到齐 → 时间轴 308.8 秒（58 句）→ leveltest / smoothtest OK（挥剑 26/26）→ 92 个 cues → 混音 −15.3 LUFS、说话时音乐低 21.1 dB → 封面 → 联系表（又修了：队友挡在中间岛路口、红队两人复活在床罩上）→ `EP08: render-ready (v2)`
+- [ ] 16 个渲染会话、31 段（render_parts.sh 已修好游离 HEAD 的推送；有旧的 out/parts 先删）→ 拼接切段 → 提交 → 预览发用户
