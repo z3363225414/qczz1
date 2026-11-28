@@ -15,55 +15,69 @@ import { swingAtPose, ease as EZ } from '../anim.js';
 
 export { once, at };
 
+// 第一人称的手（EP08 第三版，按原版第一人称的规则做；用户反馈："武器是往前的，手持应该是靠里的"）：
+//   拿着东西时看不到手臂，只画物品。物品的位置 = 原版 ItemInHandRenderer 的右手偏移 (0.56, −0.52, −0.72)（拿出来时往下 0.6）
+//   + 物品模型的第一人称右手显示参数：手持类（剑、工具，handheld.json）旋转 [0, −90°, 25°]、平移 [1.13, 3.2, 1.13]/16、缩放 0.68；
+//   方块（block.json）旋转 [0, 45°, 0]、缩放 0.4。所以剑柄在右下角，剑刃斜着往左上（往屏幕中间）指。
+//   挥剑沿原版的路线（往左下扫、手腕下压），但用光滑的 arc / pull / follow 曲线代替原版的 sin(√p)（起点导数无穷大）。
+//   空手时才画手臂（大厅）。
 export function makeHand(extra = {}) {
-  const PX = 0.9 / 16;
+  const PX = 0.9 / 16, D = Math.PI / 180;
   const pl = makePlayer({ skin: { shirt: '#3a7bd5', seed: 2 } });
   const arm = new THREE.Mesh(pl.armR.children[0].geometry, pl.armR.children[0].material);
   const root = new THREE.Group(), sway = new THREE.Group(), equip = new THREE.Group(), swing = new THREE.Group(), grip = new THREE.Group();
   root.add(sway); sway.add(equip); equip.add(swing); swing.add(grip);
   grip.add(arm); arm.position.set(0, -6 * PX, 0);
-  const hand = new THREE.Group(); hand.position.set(0, -11 * PX, -1 * PX); grip.add(hand);
-  const items = { ...extra, sword_iron: itemMesh('sword', 'sword_iron', 0.62), sword_diamond: itemMesh('sword', 'sword_diamond', 0.62), sword_jade: itemMesh('sword', 'sword_jade', 0.66) };
-  // 第五轮：玉剑一直带着一层淡淡的绿光
-  const jg = F.makeOrb('#7fffb0', 0.32); { const bb = new THREE.Box3().setFromObject(items.sword_jade), c = new THREE.Vector3(); bb.getCenter(c); jg.position.copy(c); jg.visible = true; items.sword_jade.add(jg); }
-  let cur = null, lastV = 0;
+  // 原版第一人称右手的物品挂点：equip（偏移 + 挥动时的平移）→ vSwing（挥动时的旋转）→ holder（显示参数）→ 物品
+  const vEquip = new THREE.Group(), vSwing = new THREE.Group(), holder = new THREE.Group();
+  sway.add(vEquip); vEquip.add(vSwing); vSwing.add(holder);
+  const items = { ...extra, sword_iron: itemMesh('sword', 'sword_iron', 1), sword_diamond: itemMesh('sword', 'sword_diamond', 1), sword_jade: itemMesh('sword', 'sword_jade', 1) };
+  let cur = null;
+  const q = new THREE.Quaternion(), qa = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0);
   return {
     group: root,
     update(s, sw, held, bv, dyn = {}) {
       const TV = (typeof window !== 'undefined' && window.__HANDP && window.__HANDP.v) || 0;
-      if (held.item !== cur || TV !== lastV) {
-        lastV = TV;
-        if (cur && items[cur]) { const o = items[cur].userData.holder || items[cur]; if (o.parent) o.parent.remove(o); }
+      if (held.item !== cur || TV !== this.lastV) {
+        this.lastV = TV;
+        if (cur && items[cur]) holder.remove(items[cur]);
         cur = held.item;
         const m = cur && items[cur];
-        // EP08：剑身平面朝镜头（EP07 是刃朝镜头，看着像一根棍）
-        // EP08（用户反馈：物品陷进手里）：握点和第三人称玩家模型一样——拳头那一端、手臂正面外侧，柄横着穿过拳头，刃朝前
-        const T = (typeof window !== 'undefined' && window.__HANDP) || {};
         if (m) {
-          // holder 的原点就是拳头；物品挪到 holder 里让柄（像素图左下角）正好落在原点上
-          if (!m.userData.holder) { const h = new THREE.Group(); h.add(m); m.userData.holder = h; }
-          // 方块（羊毛、末地石……）不是像素图：直接托在拳头前面一点
-          const h = m.userData.holder, sz = m.scale.x, blk = m.userData.block, off = T.off || (blk ? [0.02, -0.06, -0.12] : [0.344 * sz, 0.344 * sz, 0]);
-          m.position.set(...off); m.rotation.set(0, 0, 0);
-          h.position.set(...(T.pos || [0, -11.5 * PX, -2.4 * PX])); h.rotation.set(...((extra.rot && extra.rot[cur]) || T.rot || (blk ? [0.35, 0, -0.3] : [0.5, 0, -3 * Math.PI / 4])));
-          grip.add(h);
+          const blk = m.userData.block;
+          m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
+          if (blk) { m.children.forEach(c => { c.rotation.set(0, 0, 0); c.scale.setScalar(1); }); }
+          holder.position.set(...(blk ? [0, 0, 0] : [1.13 / 16, 3.2 / 16, 1.13 / 16]));
+          const T = (typeof window !== 'undefined' && window.__HANDP) || {};
+          holder.rotation.set(...(T.rot || (blk ? [0, -45 * D, 0] : [0, 90 * D, -25 * D])), 'XYZ');   // 原版参数的镜像（原版物品模型的左右和这里的像素图相反）
+          holder.scale.setScalar(blk ? 0.4 : 0.68);
+          holder.add(m);
         }
       }
-      // EP08（用户反馈：手持太死板）——手是"跟着"身体的，不是钉在屏幕上：
-      //   惯性：转头时手落后（往转向的反方向偏、带一点侧倾），停下再追上来；
-      //   走路：左右划弧 + 上下颠（比视角晃动大一些），冲刺时手压低、往前倾；
-      //   呼吸：站着不动时轻轻起伏；砍中：拳头往回一顿；被打：手往下一沉再回来。
+      const hasItem = !!(cur && items[cur]);
+      equip.visible = !hasItem; vEquip.visible = hasItem;
+      // 手的动态（用户反馈：太死板）：转头惯性、走路划弧、呼吸、冲刺压低、砍中后坐、被打下沉
       const t = dyn.t || 0, yv = clamp((dyn.yawV || 0) / 4, -1, 1), pv = clamp((dyn.pitchV || 0) / 4, -1, 1);
       const run = clamp(((dyn.sp || 0) - 4.4) / 1.3), still = clamp(1 - (dyn.sp || 0) / 1.5);
       const br = Math.sin(t * 1.9) * still, hit = dyn.hitK || 0, hurt = dyn.hurtK || 0;
-      sway.rotation.set((s.pitch - s.armPitch) * 0.3 - pv * 0.10 + br * 0.012 + run * 0.10, -(s.yaw - s.armYaw) * 0.3 - yv * 0.16, -yv * 0.10 + bv.roll * 1.6);
-      sway.position.set(bv.x * 1.25 - yv * 0.05, bv.y * 1.3 + br * 0.006 - run * 0.035 + pv * 0.03 - hurt * 0.06, hit * 0.035 + run * 0.02);
-      equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
-      // EP08：蓄力（手往后、往上收）→ 挥出（沿弧线扫过去）→ 收势（余势慢慢回来）；sw 是 swingAtPose 的结果（或 null）
+      sway.rotation.set((s.pitch - s.armPitch) * 0.3 - pv * 0.10 + br * 0.012 + run * 0.08, -(s.yaw - s.armYaw) * 0.3 - yv * 0.16, -yv * 0.10 + bv.roll * 1.6);
+      sway.position.set(bv.x * 1.25 - yv * 0.05, bv.y * 1.3 + br * 0.006 - run * 0.03 + pv * 0.03 - hurt * 0.06, hit * 0.035 + run * 0.02);
       const pull = sw ? sw.pull : 0, arc = sw ? sw.arc : 0, fo = sw ? sw.follow : 0;
-      swing.position.set(-0.24 * arc + 0.05 * pull, 0.10 * Math.sin(arc * Math.PI) + 0.06 * pull, -0.13 * arc + 0.09 * pull);
-      swing.rotation.set(-arc * 0.85 + 0.38 * pull + fo * 0.3, -0.38 * arc + fo * 0.25, -arc * 0.4 - 0.12 * pull);
-      grip.rotation.set(1.95, 0.42, 0.05);
+      if (hasItem) {
+        // 原版：translate(−0.4·f1, 0.2·sin(2π√p), −0.2·sin(πp)) → 右手偏移 → rotY(45 − 20f) rotZ(−20·f1) rotX(−80·f1) rotY(−45)
+        const f1 = arc, f = arc * arc, up = 0.2 * Math.sin(Math.PI * arc) * (1 - arc);
+        vEquip.position.set(0.56 - 0.4 * f1 + 0.04 * pull, -0.52 - 0.6 * (1 - held.equip) + up + 0.05 * pull, -0.72 - 0.2 * f1 + 0.03 * pull);
+        q.setFromAxisAngle(Y, (45 - 20 * f) * D);
+        qa.setFromAxisAngle(Z, -20 * f1 * D); q.multiply(qa);
+        qa.setFromAxisAngle(X, (-80 * f1 + 14 * pull - 10 * fo) * D); q.multiply(qa);
+        qa.setFromAxisAngle(Y, -45 * D); q.multiply(qa);
+        vSwing.quaternion.copy(q);
+      } else {
+        equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
+        swing.position.set(-0.24 * arc + 0.05 * pull, 0.10 * Math.sin(arc * Math.PI) + 0.06 * pull, -0.13 * arc + 0.09 * pull);
+        swing.rotation.set(-arc * 0.85 + 0.38 * pull + fo * 0.3, -0.38 * arc + fo * 0.25, -arc * 0.4 - 0.12 * pull);
+        grip.rotation.set(1.95, 0.42, 0.05);
+      }
     },
   };
 }
