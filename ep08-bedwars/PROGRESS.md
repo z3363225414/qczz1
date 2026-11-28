@@ -13,12 +13,12 @@
 - [x] 1. 仓库骨架
 - [x] 2. 动作系统重做（`src/anim.js`、`motion.js`、`tools/smoothtest.mjs`、`tools/test_anim.mjs`；第一人称 + 别的玩家）
   对比 EP07（motiontest 场景）：角加速度 4806 → 1139°/s²；位置 jerk 129803 → 3197 m/s³；晃动尖角 1.62 → 0.17；段间速度 0 → 63%；别人四肢尖峰 0.097 → 0.012；挥剑蓄力 / 收势 0/6 → 6/6。
-- [ ] 3. **样片已渲染并提交**（`out/reel/`：1080p120 2184 帧 68 MB；60 帧帧混合手机版 25 MB）→ 已发给用户，**等用户确认流畅**再开渲全片。 自适应动态模糊 + 18 秒动作样片 → **发给用户确认流畅（检查点）**
+- [ ] 3. 动作样片：第一版已发用户；**用户反馈（FEEDBACK 最后一节）：手持太死板、物品陷进手里** → 已改（物品按柄握在拳头里、手的惯性 / 走路划弧 / 呼吸 / 冲刺压低 / 砍中后坐 / 被打下沉），样片重渲中（`.superpowers/reelep` 用样片时间轴渲染，输出覆盖 `out/reel/`）→ 发用户再确认。
   已做：`main.js` 自适应动态模糊（快速转头 / 挥剑 / 冲刺的帧 4 个子帧、180° 快门）；`src/scenes/reel.js`；剑身朝向修正；搭路方块 `placedBlocks`。
   实测：静止帧约 0.4 秒 / 帧，模糊帧约 1.0 秒 / 帧（本机，2 workers）。样片 18.2 秒 = 2184 帧，本机渲。
 - [x] 4. 史实与规则查证 → `facts.md`（20 条；Hypixel 官方论坛公告带日期：原型大厅 2017-01-19、批准 2017-01-21、4v4v4v4 2017-01-31、v1.0 2017-06-29；价格来自 2020 / 2021 论坛指南 + 2023 官方调价）
 - [x] 5. 旁白稿 `script.json`（55 句、11 个场景，lint 0 错 0 警告；按字数估 300.4 秒；章节切点 shop / mid / raid / final → 5 段）。临时时间轴等样片渲染完再生成（渲染还在读 data/timeline.json）
-- [ ] 6. 配音（云端会话）→ 真时间轴　**进行中**：2026-11-28 开了 5 个配音会话（标签 ep08-tts，每个 11 句，L02 / P07 各念 8 遍），各自把 data/tts 推到 main。全部到齐后主会话跑 `python3 tools/tts.py ep08-bedwars`（写真时间轴）+ encheck。会话 id：01Gwq2xFUnRfFHGE7sseApNY、01Gwq2xKeuF4iJgEdGgerAW7、01Gwq2xH6BSG8iuJThmT64fF、01Gwq2xJfnJRAyoRUDKQFsmg、01Gwq2xHaupa3wbBzd31NFy4
+- [ ] 6. 配音：55 句已全部配完、真时间轴已生成（272 秒）。ASR 回听：L03 / P03 / U02 / U04 的“错字”都是同音字（没问题）；“镐子”被听成“袄子” → P06 / R06 / C04 改 say_qwen“稿子”、C03 / V01（拖腔）一起 take 1 × 8 遍，**重配会话 01Gwq2xGLwRPcw4bVopkEfsq 进行中**；动作处加了停顿（预计约 295 秒）。到齐后 `python3 tools/tts.py ep08-bedwars` 重新出时间轴 → leveltest / smoothtest。
 - [x] 7. 地图（大厅 + 对局地图）（`src/bwmap.js` 原创地图：四座队伍岛、四座钻石岛和前台对齐（直搭 13–14 格）、中间绿宝石岛；`defenseLayers` 铺床；`src/levels/lobby.js` 大厅；`tools/test_bwmap.mjs` 15 项）
 - [x] 8. 对局编排（一整局一个模拟）（`src/levels/match.js` 一个模拟从出生跑到胜利；搭路跳剪；`build` 任务；挖方块的挥手也有蓄力收势；按估计时间轴 leveltest / smoothtest 全过——真时间轴出来后要重跑）
 - [ ] 9. 场景与 HUD　**初稿已提交**（`src/scenes/bw.js`：大厅、飞越、对局第一人称 + 商店 / 升级界面、计分板、资源、击杀消息、拆床回放、死亡旁观、胜利结算；还没抽帧检查——等样片渲染完、真时间轴出来后用 `render.mjs sheet` 逐场景看）
