@@ -23,11 +23,13 @@ const TEAM_OF = MT.TEAM_OF;
 const yawTo = (x, z, px, pz) => Math.atan2(px - x, -(pz - z));
 const sea = (S, y = -26) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: '#3d6f9e' })); m.rotation.x = -Math.PI / 2; m.position.y = y; S.st.add(m); };
 // 床：两格（foot、head），方向任意
+// 床：两格（foot、head）。makeBed 的原点在床的正中间、床头朝本地 −x（EP08 修：之前按"原点在床角"摆，床整张偏出去一格多，
+// 铺床盖不住、挖开末地石也看不到床——用户反馈）。所以位置 = 两格的中心，本地 −x 转到 foot → head 的方向。
 function placeBed(st, team, foot, head) {
-  const b = makeBed(team).group, dx = head[0] - foot[0], dz = head[2] - foot[2], th = Math.atan2(-dz, dx);
-  const cm = [(foot[0] + head[0]) / 2 + 0.5, foot[1], (foot[2] + head[2]) / 2 + 0.5];
-  b.rotation.y = th; const xh = [Math.cos(th), -Math.sin(th)], zh = [Math.sin(th), Math.cos(th)];
-  b.position.set(cm[0] - xh[0] - 0.5 * zh[0], cm[1], cm[2] - xh[1] - 0.5 * zh[1]);
+  const bed = makeBed(team), b = bed.group, dx = foot[0] - head[0], dz = foot[2] - head[2];
+  b.rotation.y = Math.atan2(-dz, dx);
+  b.position.set((foot[0] + head[0]) / 2 + 0.5, foot[1], (foot[2] + head[2]) / 2 + 0.5);
+  b.userData.bed = bed;
   st.add(b); return b;
 }
 // 手里拿的东西（第一人称）
@@ -62,7 +64,8 @@ function teamState(t, G, team) {
   const mk = G.marks, ids = MT.MOBS.filter(m => m.team === team).map(m => m.id).concat(team === 'blue' ? ['me'] : []);
   const bedGone = team === 'red' ? t >= mk.bedBreak : team === 'blue' ? false : t >= S0('counter') + 4;
   if (!bedGone) return 'yes';
-  const alive = ids.filter(id => id === 'me' || t < G[id].deadAt).length;
+  // 还剩几个人：按最终击杀算（床在的时候被打倒会复活）
+  const alive = ids.filter(id => id === 'me' || !G.feed.some(f => f.victim === id && f.final && f.t <= t)).length;
   return alive ? alive : 'no';
 }
 function board(g, t, G, a = 1) {
@@ -119,7 +122,10 @@ function frameMatch(t, o = {}) {
   placedBlocks(S, G, ts);
   // 剖面回放：把红队床罩靠镜头那一半（z ≥ 1）藏起来，看得见一层层被挖穿
   if (o.cutaway) for (const b of S.placed) { const p = b.m.position; if (p.x < -19 && p.x > -30 && p.z > 1 && p.y > 1) b.m.visible = false; }
-  S.beds.red.visible = ts < mk.bedBreak; S.beds.green.visible = ts < S0('counter') + 3.6; S.beds.yellow.visible = ts < S0('counter') + 4.4;
+  S.beds.red.visible = ts < mk.bedBreak;
+  // 拆红队的床：挖的那 0.6 秒里床上一点点出现裂纹
+  { const e = G.sim.events.find(q => q.kind === 'mine' && q.x === MT.MAP.TEAMS.red.bed[1][0] && q.y === 1 && q.z === MT.MAP.TEAMS.red.bed[1][2]); S.beds.red.userData.bed.setCrack(e ? clamp((ts - e.t) / e.dur) : 0); }
+  S.beds.green.visible = ts < S0('counter') + 3.6; S.beds.yellow.visible = ts < S0('counter') + 4.4;
   for (const it of S.gens) it.update(ts, it.group.position.x * 0.7);
   S.spin.forEach((b, i) => { b.rotation.y = ts * 1.4 + i; b.position.y = 3.4 + Math.sin(ts * 1.8 + i) * 0.12; });
   for (const n of S.npcs) { const P = n.P; if (P.update) P.update(ts); }
