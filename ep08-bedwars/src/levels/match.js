@@ -98,15 +98,16 @@ export function plan(G, A, K) {
 
   // ---------- 铺床：我和 Marlo、Sprig 一起一层一层包（我包朝外的那一面）
   const d0 = S('defend').start;
-  tp(me, d0 + 0.05, [3.8, 1, 20.9], Math.atan2(0.5 - 3.8, -(23.5 - 20.9)));
-  me.look(d0 + 0.1, { at: [0.5, 1.6, 23.5], w: 3, vmax: 1.5 });
+  // 站在床后面、资源点旁边（离床 7 格多），整个床罩都在画面里
+  tp(me, d0 + 0.05, [1.6, 1, 31.6], Math.atan2(0.5 - 1.6, -(23.5 - 31.6)));
+  me.look(d0 + 0.1, { at: [0.5, 1.4, 23.5], w: 3, vmax: 1.5 });
   me.hold(d0 + 0.05, 'end_stone');
   const builders = [me, G.b2, G.b3];
-  G.b2.goto(d0 - 2, [[-4.8, 21.5]], 'walk'); G.b3.goto(d0 - 2, [[0.5, 29.6]], 'walk');
+  G.b2.goto(d0 - 2, [[-4.6, 21.0]], 'walk'); G.b3.goto(d0 - 2, [[4.6, 21.0]], 'walk');
   const layerAt = [sec('D02'), A.w('D02', '防爆玻璃'), A.w('D02', '木板'), A.w('D02', '羊毛')];
   BLUE_DEF.forEach((L, i) => {
     const share = [[], [], []];
-    for (const c of L.cells) share[c[0] > 0 ? 0 : c[2] > 24 ? 2 : 1].push(c);
+    for (const c of L.cells) share[c[2] > 24 ? 0 : c[0] > 0 ? 2 : 1].push(c);   // 我包后半边，Sprig 包右前，Marlo 包左前
     const t = layerAt[i] - 0.6, span = Math.max(1.0, (i < 3 ? layerAt[i + 1] : end('D02') + 1.2) - layerAt[i] - 0.1);
     builders.forEach((a, j) => { if (share[j].length) a.build(t, share[j], L.mat, { dt: Math.min(0.32, span / share[j].length), hold: L.mat }); });
   });
@@ -128,7 +129,7 @@ export function plan(G, A, K) {
   const bedRow = (x) => [x, 1, 0];
   me.hold(sec('R03') - 0.2, 'shears'); me.mine(sec('R03'), bedRow(-21), { dur: 0.45 });
   me.hold(A.w('R03', '斧子') - 0.3, 'axe'); me.mine(A.w('R03', '斧子'), bedRow(-22), { dur: 0.7 });
-  walk(end('R03') + 0.1, [[-20.6, 0.5]], { pitch: -0.1 });
+  // 不往洞里走（一格宽的羊毛隧道里镜头全是红墙）：站在外面就够得着（末地石 3.2 格、床 4.2 格）
   me.hold(sec('R04') + 0.4, 'pickaxe'); me.mine(sec('R04') + 0.5, bedRow(-23), { dur: 1.3 });
   me.mine(sec('R05') - 0.6, R.bed[1], { dur: 0.25, bed: 'red' });
   mk.bedBreak = () => G.sim.events.find(e => e.kind === 'break' && e.x === R.bed[1][0] && e.z === R.bed[1][2])?.t ?? Infinity;

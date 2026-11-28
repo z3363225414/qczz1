@@ -24,7 +24,7 @@ const yawTo = (x, z, px, pz) => Math.atan2(px - x, -(pz - z));
 const sea = (S, y = -26) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: '#3d6f9e' })); m.rotation.x = -Math.PI / 2; m.position.y = y; S.st.add(m); };
 // 床：两格（foot、head），方向任意
 function placeBed(st, team, foot, head) {
-  const b = makeBed(team), dx = head[0] - foot[0], dz = head[2] - foot[2], th = Math.atan2(-dz, dx);
+  const b = makeBed(team).group, dx = head[0] - foot[0], dz = head[2] - foot[2], th = Math.atan2(-dz, dx);
   const cm = [(foot[0] + head[0]) / 2 + 0.5, foot[1], (foot[2] + head[2]) / 2 + 0.5];
   b.rotation.y = th; const xh = [Math.cos(th), -Math.sin(th)], zh = [Math.sin(th), Math.cos(th)];
   b.position.set(cm[0] - xh[0] - 0.5 * zh[0], cm[1], cm[2] - xh[1] - 0.5 * zh[1]);
@@ -117,6 +117,8 @@ function frameMatch(t, o = {}) {
   S.st.setPreset(o.preset || SKY());
   const ts = o.simT ?? t;
   placedBlocks(S, G, ts);
+  // 剖面回放：把红队床罩靠镜头那一半（z ≥ 1）藏起来，看得见一层层被挖穿
+  if (o.cutaway) for (const b of S.placed) { const p = b.m.position; if (p.x < -19 && p.x > -30 && p.z > 1 && p.y > 1) b.m.visible = false; }
   S.beds.red.visible = ts < mk.bedBreak; S.beds.green.visible = ts < S0('counter') + 3.6; S.beds.yellow.visible = ts < S0('counter') + 4.4;
   for (const it of S.gens) it.update(ts, it.group.position.x * 0.7);
   S.spin.forEach((b, i) => { b.rotation.y = ts * 1.4 + i; b.position.y = 3.4 + Math.sin(ts * 1.8 + i) * 0.12; });
@@ -156,13 +158,13 @@ function fpHud(g, t, st, o = {}) {
 // ===================================================================== 商店、升级界面（像原版的箱子界面：格子 + 物品 + 价格）
 const SHOP = [
   ['羊毛 ×16', 'tile:wool_blue', '4 铁', 'P01'], ['石剑', 'sprite:sword:sword_wood', '10 铁', 'P03'], ['铁剑', 'sprite:sword:sword_iron', '7 金', 'P03'],
-  ['锁链甲', 'sprite:chest_iron:chest_iron', '24 铁', 'P04'], ['铁甲', 'sprite:chest_iron:chest_iron', '12 金', 'P04'], ['钻石甲', 'sprite:gem:gem_diamond', '6 绿宝石', 'P04'],
+  ['锁链甲', 'sprite:chest:chest_iron', '24 铁', 'P04'], ['铁甲', 'sprite:chest:chest_iron', '12 金', 'P04'], ['钻石甲', 'sprite:gem:gem_diamond', '6 绿宝石', 'P04'],
   ['镐子', 'sprite:pickaxe:pickaxe_iron', '10 铁', 'P06'], ['斧子', 'sprite:axe:axe_iron', '10 铁', 'P06'], ['剪刀', 'sprite:shears:shears', '20 铁', 'P06'],
   ['末地石 ×12', 'tile:end_stone', '24 铁', 'P06'], ['木板 ×16', 'tile:planks', '4 金', 'P06'], ['黑曜石 ×4', 'tile:obsidian', '4 绿宝石', 'P06'],
   ['TNT', 'tile:tnt', '8 金', 'P07'], ['火球', 'sprite:star:star', '40 铁', 'P07'], ['金苹果', 'sprite:apple:apple', '3 金', 'P07'],
 ];
 const UPG = [
-  ['锋利', 'sprite:sword:sword_iron', '8 钻石', 'U02'], ['护甲 I–IV', 'sprite:chest_iron:chest_iron', '5 / 10 / 20 / 30', 'U03'], ['疯狂矿工', 'sprite:pickaxe:pickaxe_iron', '4 / 6', 'U04'],
+  ['锋利', 'sprite:sword:sword_iron', '8 钻石', 'U02'], ['护甲 I–IV', 'sprite:chest:chest_iron', '5 / 10 / 20 / 30', 'U03'], ['疯狂矿工', 'sprite:pickaxe:pickaxe_iron', '4 / 6', 'U04'],
   ['锻炉', 'sprite:ingot:ingot_gold', '4 / 8 / 12 / 16', 'U04'], ['治疗池', 'sprite:heart:heart', '3', 'U04'], ['末影龙增援', 'sprite:star:star', '5', 'U04'],
   ['陷阱 1', 'tile:wool_blue', '1 钻石', 'U05'], ['陷阱 2', 'tile:wool_blue', '2 钻石', 'U05'], ['陷阱 3', 'tile:wool_blue', '4 钻石', 'U05'],
 ];
@@ -290,12 +292,12 @@ export const raidScene = fp('raid', {
   frameOpt(t) {
     const r = REPLAY(); if (t < r.r0 || t >= r.r1) return {};
     const u = (t - r.r0) / (r.r1 - r.r0), simT = r.b - 1.6 + u * 2.4;      // 2.4 秒的事放成整段回放（约 0.4 倍速）
-    const c = [-24.5, 1.2, 0.5], ang = 0.9 + u * 1.3, rad = 4.2 - u * 0.8;
-    return { simT, third: true, cut: () => ({ pos: [c[0] + Math.sin(ang) * rad, c[1] + 1.6 - u * 0.6, c[2] + Math.cos(ang) * rad], tgt: c, fov: 50 }) };
+    const c = [-22.0, 1.4, 0.5], ang = -0.55 + u * 0.9, rad = 6.4 - u * 1.2;
+    return { simT, third: true, cutaway: true, cut: () => ({ pos: [c[0] + Math.sin(ang) * rad, c[1] + 2.2 - u * 0.8, c[2] + Math.cos(ang) * rad], tgt: c, fov: 50 }) };
   },
   overlay(g, t, s, st, o) {
     const mk = sim().marks;
-    if (o.cut) { g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(0, 0, W, 90); g.fillRect(0, H - 90, W, 90); HUD.mcText(g, '◀◀ 回放 · 0.4×', 60, 60, { size: 32, color: '#ffffff' }); }
+    if (o.cut) { g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(0, 0, W, 90); g.fillRect(0, H - 90, W, 90); HUD.mcText(g, '◀◀ 回放 · 0.4× · 剖面', 60, 60, { size: 32, color: '#ffffff' }); }
     else HUD.title(g, t, mk.bedBreak + 0.05, mk.bedBreak + 2.6, '床被摧毁！', '红队不能再复活了', { color: '#ff5555', size: 104 });
     if (o.cut && o.simT >= mk.bedBreak) flash(g, o.simT, mk.bedBreak, 0.5, '255,240,200', 0.5);
   },
