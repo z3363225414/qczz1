@@ -23,7 +23,7 @@
 - [x] 8. 对局编排（一整局一个模拟）（`src/levels/match.js` 一个模拟从出生跑到胜利；搭路跳剪；`build` 任务；挖方块的挥手也有蓄力收势；按估计时间轴 leveltest / smoothtest 全过——真时间轴出来后要重跑）
 - [x] 9. 场景与 HUD（`src/scenes/bw.js`）：联系表 36 帧检查过；封面两张（`out/cover.png`、`out/cover-4x3.png`）。
 - [x] 10. 全片复查：leveltest all OK；smoothtest 整局 OK（转身 175°/s、角加速度 1380、jerk 2739、挥剑 16/16）；probe 只有 186.4 秒搭路跳剪一处（硬切）。→ `EP08: render-ready`。
-- [ ] 11. 120 帧分段渲染（多会话）→ 切段 → 提交 out/
+- [ ] 11. 120 帧分段渲染：**进行中**（2026-11-28 20:22 开了 15 个会话，标签 ep08-render，每个 2 段：`COMMIT=1 FPS=120 SEG=10 WORKERS=3 PARTS=a-b tools/render_parts.sh ep08-bedwars`，共 30 段）。30 段齐了以后本机不带 PARTS 再跑一遍 render_parts.sh（拼接 + split_chapters 按 shop / mid / raid / final 切 5 段）。缺哪段就重开一个会话补那段。
 - [ ] 12. 预览（帧混合 60 帧）、publish.md、README、删定时任务
 
 ## 环境（新会话要先装好）
