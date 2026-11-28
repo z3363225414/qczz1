@@ -121,7 +121,7 @@ function frameMatch(t, o = {}) {
   for (const it of S.gens) it.update(ts, it.group.position.x * 0.7);
   S.spin.forEach((b, i) => { b.rotation.y = ts * 1.4 + i; b.position.y = 3.4 + Math.sin(ts * 1.8 + i) * 0.12; });
   for (const n of S.npcs) { const P = n.P; if (P.update) P.update(ts); }
-  const fr = playFrame(S, G, ts, { makeModel, items: HAND_ITEMS(), cut: o.cut, shake: o.shake });
+  const fr = playFrame(S, G, ts, { makeModel, items: once('bw:hand', HAND_ITEMS), cut: o.cut, shake: o.shake });
   S.meModel.visible = !!o.third;
   if (o.third) poseAgent(S.meModel, G.me, ts, { kind: 'player', seed: 5 });
   return fr;

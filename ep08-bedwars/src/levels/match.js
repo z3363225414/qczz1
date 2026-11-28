@@ -55,7 +55,7 @@ export function plan(G, A, K) {
   walk(sec('S04') - 0.2, [[2.6, 21.8], [2.4, 26.6], [0.9, 29.2]], { pitch: -0.12 });
   me.act(end('S04') - 0.6, 'pickup', { dur: 0.3, swing: null });
   mk.pickup = () => me.when('pickup');
-  G.b3.goto(s0 + 1.0, [[2.5, 30.5]], 'walk');
+  G.b3.goto(s0 + 1.0, [[2.5, 31.8]], 'walk');
 
   // ---------- 商店
   walk(sec('P01') - 0.6, [[-2.4, 29.4]], { pitch: -0.1 });

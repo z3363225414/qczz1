@@ -28,7 +28,9 @@ export const PORTAL = [0.5, 2.5, -17.5];
 export const START = [0.5, 1, 6.5];
 export const START_YAW = 0;
 const NAMES = ['Pebble', 'Mossy', 'Quill', 'Ember', 'Rook', 'Tansy', 'Juniper', 'Wren', 'Sorrel', 'Flint', 'Basil', 'Clove'];
-export const MOBS = NAMES.map((n, i) => ({ id: 'p' + i, kind: 'player', name: n, pos: [-8.5 + (i % 4) * 5 + (hash(i, 1) - 0.5) * 2, 1, -12.5 + Math.floor(i / 4) * 6 + (hash(i, 2) - 0.5) * 2], hp: 20, yaw: hash(i, 3) * 6.28 }));
+// 别的玩家站在我走的路线（x −7.5…0.5）以外：东半边和西北角
+const SPOTS = [[6.5, -12.5], [8.5, -8.5], [5.5, -3.5], [9.5, 0.5], [6.5, 4.5], [-9.5, -13.5], [-5.5, -14.5], [4.5, -15.0], [-10.5, 4.5], [9.0, -14.0], [3.5, 3.5], [8.0, -5.5]];
+export const MOBS = NAMES.map((n, i) => ({ id: 'p' + i, kind: 'player', name: n, pos: [SPOTS[i][0], 1, SPOTS[i][1]], hp: 20, yaw: hash(i, 3) * 6.28 }));
 export const ALLIES = [];
 
 export function plan(G, A, K) {
@@ -39,8 +41,9 @@ export function plan(G, A, K) {
   G.mobs.forEach((m, i) => {
     const a = G[m.id], p = m.pos;
     a.goto(t0 + 1 + hash(i, 5) * 4, [[p[0] + (hash(i, 6) - 0.5) * 4, p[2] + (hash(i, 7) - 0.5) * 3]], 'walk');
-    a.goto(t0 + 12 + hash(i, 8) * 6, [[p[0] * 0.7 + (hash(i, 9) - 0.5) * 3, p[2] - 1 + (hash(i, 10) - 0.5) * 2]], 'walk');
-    a.goto(sec('L06') + hash(i, 11) * 2, [[-3.5 + (i % 4) * 2.2, -13.5 + Math.floor(i / 4) * 1.4]], 'walk', { look: { at: PORTAL } });
+    a.goto(t0 + 12 + hash(i, 8) * 6, [[p[0] + (p[0] > 0 ? 1 : -1) * hash(i, 9) * 1.5, p[2] - 1 + (hash(i, 10) - 0.5) * 2]], 'walk');
+    const side = i % 2 ? 1 : -1;   // 在传送门两边排队，中间留给我
+    a.goto(sec('L06') + hash(i, 11) * 2, [[0.5 + side * (2.4 + (Math.floor(i / 2) % 3) * 1.5), -14.6 + Math.floor(i / 6) * 1.7]], 'walk', { look: { at: PORTAL } });
   });
   // 我：往前走到展台前，看床
   walk(t0 + 0.3, [[0.5, 1.5], [0.2, -1.2]], { pitch: -0.08 });
