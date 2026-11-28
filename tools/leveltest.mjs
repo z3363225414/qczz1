@@ -13,7 +13,8 @@ const w = (id, word) => { const ln = LINE[id]; if (!ln) throw new Error(`no line
   if (ln.ht && isHan(word[0])) { const k = [...ln.sub.slice(0, idx)].filter(isHan).length; if (k < ln.ht.length) return ln.start + ln.ht[k]; }
   return ln.start + (ln.end - ln.start) * ([...ln.sub.slice(0, idx)].length / [...ln.sub].length); };
 const dir = path.resolve(ep, 'src/levels');
-const ids = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'lib.js').map(f => f.slice(0, -3)).filter(id => !only || id === only);
+// motiontest 是动作样片的关卡（只在样片时间轴里），全片检查跳过
+const ids = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'lib.js' && f !== 'motiontest.js').map(f => f.slice(0, -3)).filter(id => !only || id === only);
 if (!ids.length) { console.log('no levels'); process.exit(1); }
 let bad = 0;
 for (const id of ids) {
