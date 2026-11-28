@@ -124,6 +124,8 @@ export class Agent {
   // 到了时间（而且前面的事做完了）就做一个动作：右键 / 左键一下，记一个事件（场景按事件的真实时间画开箱等），再站 dur 秒
   act(t, name, o = {}) { return this.do(t, { kind: 'act', name, dur: o.dur ?? 0.5, swing: o.swing ?? 'use', ...o }); }
   wait(t, until) { return this.do(t, { kind: 'wait', until }); }
+  // 一格一格连续放方块（铺床）：站着不动，每 dt 秒放下一格（已经有东西的格子直接跳过）；不是 still 的话先看向这些格子的中心
+  build(t, cells, block, o = {}) { return this.do(t, { kind: 'build', cells, block, dt: o.dt ?? 0.25, ...o }); }
   // 挖一个方块：看着它、一直挥手（原版每 0.25 秒挥一下），dur 秒后方块碎掉（事件 mine / break）
   mine(t, cell, o = {}) { return this.do(t, { kind: 'mine', cell, dur: o.dur ?? 1.0, ...o }); }
   // 在某一格放一个方块（看着它、右键一下）
@@ -188,13 +190,23 @@ export class Agent {
       }
       if (k.kind === 'placeAt') { this.place(t, cx, cy, cz, k.block); k.done = true; return; }
       // 挖的时候每 0.25 秒挥一下手
-      if (!k.nextSwing || t >= k.nextSwing) { this.swings.push({ t, kind: 'attack' }); k.nextSwing = t + 0.25; }
+      if (!k.nextSwing || t >= k.nextSwing) { this.swing(t, 'attack'); k.nextSwing = t + 0.25; }   // EP08：挖的每一下也有蓄力 / 收势
       if (t - k.aimed >= k.dur) {
         const key = `${cx},${cy},${cz}`;
         if (this.sim.placed.has(key)) this.sim.placed.delete(key); else this.sim.removed.add(key);
         this.sim.events.push({ t, kind: 'break', x: cx, y: cy, z: cz, who: this.name });
         k.done = true;
       }
+      return;
+    }
+    if (k.kind === 'build') {
+      this.gait = 'stop';
+      if (k.i === undefined) {
+        k.i = 0; k.next = t;
+        if (!k.still) { const c = [0, 1, 2].map(j => k.cells.reduce((m, q) => m + q[j], 0) / k.cells.length + 0.5); this.look(t, { at: c, w: k.w ?? 3, vmax: k.vmax ?? 1.5 }); }
+      }
+      if (t >= k.next - 1e-9) { while (k.i < k.cells.length) { const [x, y, z] = k.cells[k.i++]; if (this.place(t, x, y, z, k.block)) break; } k.next += k.dt; }
+      if (k.i >= k.cells.length) k.done = true;
       return;
     }
     if (k.kind === 'wait') { this.gait = 'stop'; if (t >= k.until) k.done = true; return; }

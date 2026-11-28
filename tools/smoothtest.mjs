@@ -34,7 +34,8 @@ let bad = 0;
 const fmt = (v, d = 0) => v.toFixed(d);
 for (const { id, G, t0, t1 } of jobs) {
   const me = G.me, cuts = (G.cuts || []).concat(me.tasks.filter(k => k.kind === 'teleport').map(k => k.t0 ?? k.t));
-  const nearCut = t => cuts.some(c => Math.abs(t - c) < 0.05);
+  const off = G.offcam || [];   // 不是第一人称镜头的时间段（例如死了以后的旁观镜头）
+  const nearCut = t => cuts.some(c => Math.abs(t - c) < 0.05) || off.some(([a, b]) => t >= a - 0.05 && t <= b + 0.05);
   // 相机：眼睛位置 + 晃动（在相机自己的坐标系里平移）、朝向 + 晃动的俯仰
   const cam = t => {
     const s = sample(me, t), b = bobView(s), cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);

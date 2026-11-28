@@ -19,8 +19,8 @@
 - [x] 4. 史实与规则查证 → `facts.md`（20 条；Hypixel 官方论坛公告带日期：原型大厅 2017-01-19、批准 2017-01-21、4v4v4v4 2017-01-31、v1.0 2017-06-29；价格来自 2020 / 2021 论坛指南 + 2023 官方调价）
 - [x] 5. 旁白稿 `script.json`（55 句、11 个场景，lint 0 错 0 警告；按字数估 300.4 秒；章节切点 shop / mid / raid / final → 5 段）。临时时间轴等样片渲染完再生成（渲染还在读 data/timeline.json）
 - [ ] 6. 配音（云端会话）→ 真时间轴　**进行中**：2026-11-28 开了 5 个配音会话（标签 ep08-tts，每个 11 句，L02 / P07 各念 8 遍），各自把 data/tts 推到 main。全部到齐后主会话跑 `python3 tools/tts.py ep08-bedwars`（写真时间轴）+ encheck。会话 id：01Gwq2xFUnRfFHGE7sseApNY、01Gwq2xKeuF4iJgEdGgerAW7、01Gwq2xH6BSG8iuJThmT64fF、01Gwq2xJfnJRAyoRUDKQFsmg、01Gwq2xHaupa3wbBzd31NFy4
-- [ ] 7. 地图（大厅 + 对局地图）
-- [ ] 8. 对局编排（一整局一个模拟）
+- [x] 7. 地图（大厅 + 对局地图）（`src/bwmap.js` 原创地图：四座队伍岛、四座钻石岛和前台对齐（直搭 13–14 格）、中间绿宝石岛；`defenseLayers` 铺床；`src/levels/lobby.js` 大厅；`tools/test_bwmap.mjs` 15 项）
+- [x] 8. 对局编排（一整局一个模拟）（`src/levels/match.js` 一个模拟从出生跑到胜利；搭路跳剪；`build` 任务；挖方块的挥手也有蓄力收势；按估计时间轴 leveltest / smoothtest 全过——真时间轴出来后要重跑）
 - [ ] 9. 场景与 HUD
 - [ ] 10. 合成与全片复查 → `EP08: render-ready`
 - [ ] 11. 120 帧分段渲染（多会话）→ 切段 → 提交 out/
