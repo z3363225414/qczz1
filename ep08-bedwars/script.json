@@ -214,7 +214,10 @@
      "gap": 0.4,
      "facts": [
       18
-     ]
+     ],
+     "say_qwen": "稿子、斧子、剪刀，各拆一种方块，后面拆床全要用上。",
+     "take": 1,
+     "candidates": 8
     },
     {
      "id": "P07",
@@ -417,7 +420,10 @@
      "sub": "慢放看一下：最后一下，镐子挖穿了末地石。",
      "gap": 2.0,
      "facts": [],
-     "nofact": true
+     "nofact": true,
+     "say_qwen": "慢放看一下：最后一下，稿子挖穿了末地石。",
+     "take": 1,
+     "candidates": 8
     }
    ]
   },
@@ -446,7 +452,9 @@
      "gap": 0.6,
      "facts": [
       10
-     ]
+     ],
+     "take": 1,
+     "candidates": 8
     },
     {
      "id": "C04",
@@ -454,7 +462,10 @@
      "gap": 0.8,
      "facts": [
       15
-     ]
+     ],
+     "say_qwen": "复活以后，盔甲还在身上，稿子只降了一级。",
+     "take": 1,
+     "candidates": 8
     }
    ]
   },
@@ -512,7 +523,9 @@
      "sub": "胜利。结算面板上，记着这局的击杀、拆床和最终击杀。",
      "gap": 0.4,
      "facts": [],
-     "nofact": true
+     "nofact": true,
+     "take": 1,
+     "candidates": 8
     },
     {
      "id": "V02",
