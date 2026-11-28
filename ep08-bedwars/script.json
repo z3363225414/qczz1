@@ -1,0 +1,43 @@
+{
+  "title": "我的世界小游戏起源 · EP08 起床战争（一局打到底）",
+  "music": "cheer",
+  "music_calm": true,
+  "music_gain": 0.6,
+  "notes": "占位（Task 1），Task 5 写正式稿。",
+  "voice": {
+    "engine": "qwen",
+    "mode": "clone",
+    "model": "Qwen3-TTS-12Hz-1.7B-Base",
+    "design": "男声，三十五岁左右，专业播音员，标准普通话，字正腔圆、吐字清晰；音色浑厚饱满、略带磁性；语气沉稳庄重又亲切自然，像央视纪录片的解说旁白；语速中等偏慢，停顿得当，情绪克制，不夸张、不轻浮。",
+    "ref_audio": "ep08-bedwars/assets/voice/narrator_ref.wav",
+    "ref_text": "ep08-bedwars/assets/voice/narrator_ref.txt",
+    "language": "Chinese",
+    "seed": 7,
+    "candidates": 4,
+    "replace": {
+      "Hypixel": "嗨皮克斯"
+    },
+    "tighten": {
+      "longest": 0.55,
+      "keep": 0.42,
+      "thresh": 0.004
+    }
+  },
+  "chapters": [],
+  "scenes": [
+    {
+      "id": "lobby",
+      "lead": 1.0,
+      "tail": 0.5,
+      "lines": [
+        {
+          "id": "P01",
+          "sub": "占位。",
+          "gap": 0.5,
+          "facts": [],
+          "nofact": true
+        }
+      ]
+    }
+  ]
+}

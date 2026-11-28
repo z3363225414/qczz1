@@ -1,0 +1,37 @@
+# EP08 起床战争 · 制作进度（断点续做用）
+
+> 下次打开会话（或定时任务唤醒时）先读这里，从第一个没打勾的步骤接着做。命令在仓库根目录运行。每完成一步：更新本文件 → 提交 → `git push origin main`。
+> 详细步骤：`docs/superpowers/plans/2026-11-28-ep08-bedwars.md`。
+
+## 代码从哪来
+
+- `tools/`、`ep08-bedwars/{index.html,vendor,assets/fonts,assets/voice,src/*.js,src/scenes/kit.js,src/levels/lib.js}` 复制自 EP07（`z3363225414/rpgsc`，提交 30e496c）。
+- `tools/split_chapters.sh` 的切点改成读 `script.json` 的 `"chapters"`（场景 id 列表）。
+
+## 进度
+
+- [x] 1. 仓库骨架
+- [ ] 2. 动作系统重做（anim.js、motion.js、smoothtest；第一人称 + 别的玩家）
+- [ ] 3. 自适应动态模糊 + 15 秒动作样片 → **发给用户确认流畅（检查点）**
+- [ ] 4. 史实与规则查证 → facts.md
+- [ ] 5. 分镜旁白 → script.json
+- [ ] 6. 配音（云端会话）→ 真时间轴
+- [ ] 7. 地图（大厅 + 对局地图）
+- [ ] 8. 对局编排（一整局一个模拟）
+- [ ] 9. 场景与 HUD
+- [ ] 10. 合成与全片复查 → `EP08: render-ready`
+- [ ] 11. 120 帧分段渲染（多会话）→ 切段 → 提交 out/
+- [ ] 12. 预览（帧混合 60 帧）、publish.md、README、删定时任务
+
+## 环境（新会话要先装好）
+
+```bash
+pip install --break-system-packages "sherpa-onnx>=1.12" numpy soundfile scipy fonttools brotli praat-parselmouth
+pip install --break-system-packages --index-url https://download.pytorch.org/whl/cpu torch torchaudio && pip install --break-system-packages qwen-tts
+mkdir -p models && python3 tools/hf_download.py Qwen/Qwen3-TTS-12Hz-1.7B-Base
+cd models && curl -fsSLO https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2 && tar xjf sherpa-onnx-sense-voice-*.tar.bz2 && rm sherpa-onnx-sense-voice-*.tar.bz2
+```
+
+字体源：`npm pack @expo-google-fonts/noto-sans-sc@0.4.4 @expo-google-fonts/noto-serif-sc@0.4.4`；像素字体用 `git ls-remote --tags https://github.com/TakWolf/fusion-pixel-font` 取 tag，
+下载 `releases/download/<tag>/fusion-pixel-font-12px-proportional-ttf-v<tag>.zip`；按 `NotoSansSC-{Medium,Bold,Black}.otf`、`NotoSerifSC-{SemiBold,Black}.otf`、`fusion-pixel.ttf` 软链接到 `/home/user/fontsrc`。
+环境 `mc-video（我的世界视频）` 已放行 huggingface、pytorch、GitHub 附件等。渲染需要 playwright 和 Chromium（云端容器里已预装）。

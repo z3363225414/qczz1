@@ -1,0 +1,323 @@
+// EP07 场景工具箱：EP06 scenes.js 里通用的部分（第一人称的手、怪物动作层、过场样条、对话框 / 卡片 / 提示），原样搬过来改成导出；
+// 再加上每一关共用的：建世界（方块 + 远处的地 + 粒子）、战斗特效（砍中火花、剑弧、经验球、伤害数字）、相机（第一人称 + 挨打歪头 + 过场接管）、HUD。
+import * as THREE from 'three';
+import { W, H, TL, L, clamp, lerp, E, prog, env } from '../util.js';
+import { Stage, Voxels, buildVoxelMesh } from '../world.js';
+import { makeMob } from '../mobs.js';
+import * as F from '../fx.js';
+import { makePlayer, Bursts } from '../entities.js';
+import { itemMesh } from '../voxel.js';
+import * as O from '../overlay.js';
+import * as HUD from '../hud.js';
+import { once, at } from '../kit.js';
+import { sample, placeCamera, swingAt, heldAt, limbs } from '../motion.js';
+
+export { once, at };
+
+export function makeHand(extra = {}) {
+  const PX = 0.9 / 16;
+  const pl = makePlayer({ skin: { shirt: '#3a7bd5', seed: 2 } });
+  const arm = new THREE.Mesh(pl.armR.children[0].geometry, pl.armR.children[0].material);
+  const root = new THREE.Group(), sway = new THREE.Group(), equip = new THREE.Group(), swing = new THREE.Group(), grip = new THREE.Group();
+  root.add(sway); sway.add(equip); equip.add(swing); swing.add(grip);
+  grip.add(arm); arm.position.set(0, -6 * PX, 0);
+  const hand = new THREE.Group(); hand.position.set(0, -11 * PX, -1 * PX); grip.add(hand);
+  const items = { ...extra, sword_iron: itemMesh('sword', 'sword_iron', 0.62), sword_diamond: itemMesh('sword', 'sword_diamond', 0.62), sword_jade: itemMesh('sword', 'sword_jade', 0.66) };
+  // 第五轮：玉剑一直带着一层淡淡的绿光
+  const jg = F.makeOrb('#7fffb0', 0.32); { const bb = new THREE.Box3().setFromObject(items.sword_jade), c = new THREE.Vector3(); bb.getCenter(c); jg.position.copy(c); jg.visible = true; items.sword_jade.add(jg); }
+  let cur = null;
+  return {
+    group: root,
+    update(s, sw, held, bv) {
+      if (held.item !== cur) {
+        if (cur && items[cur]) hand.remove(items[cur]);
+        cur = held.item;
+        const m = cur && items[cur];
+        if (m) { m.position.set(0.0, -0.02, -0.12); m.rotation.set(-Math.PI / 2 - 0.35, Math.PI / 2 - 0.15, 0.25); hand.add(m); }
+      }
+      sway.rotation.set((s.pitch - s.armPitch) * 0.16, -(s.yaw - s.armYaw) * 0.16, 0);
+      sway.position.set(bv.x * 0.6, bv.y * 0.6, 0);
+      equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
+      const p = sw ?? 0, a = Math.sin(Math.sqrt(p) * Math.PI), b = Math.sin(p * p * Math.PI);
+      swing.position.set(-0.22 * a, 0.11 * Math.sin(Math.sqrt(p) * Math.PI * 2), -0.11 * Math.sin(p * Math.PI));
+      swing.rotation.set(-a * 0.77, -b * 0.35, -a * 0.35);
+      grip.rotation.set(1.95, 0.42, 0.05);
+    },
+  };
+}
+
+export function poseAgent(P, a, t, o = {}) {
+  const kind = o.kind, dead = a.deadAt, s = sample(a, Math.min(t, dead + 0.02)), l = limbs(s), sw = swingAt(a, t);
+  const sp = Math.hypot(s.vx, s.vz), mv = clamp(sp / 3), seed = o.seed || 0;
+  let y = s.y, lean = 0, roll = 0;
+  if (o.rise !== undefined) { const k = clamp((t - o.rise) / 1.3); y -= (1 - E.outCubic(k)) * 1.9; lean += (1 - k) * 0.5; roll += Math.sin(t * 14) * 0.08 * (1 - k); }
+  at(P, s.x, y, s.z, Math.PI - s.body);
+  P.legR.rotation.set(l.legR, 0, 0); P.legL.rotation.set(l.legL, 0, 0);
+  P.armR.rotation.set(l.armR, 0, 0.05); P.armL.rotation.set(l.armL, 0, -0.05);
+  P.armR.rotation.y = 0; P.armL.rotation.y = 0;
+  let d = s.yaw - s.body; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  let hx = -s.pitch, hy = -d, hz = 0;
+  const idle = clamp(1 - mv * 2) * (o.aggro === undefined || t < o.aggro ? 1 : 0.3);
+  hy += idle * 0.55 * Math.sin(t * 0.7 + seed * 1.7) * Math.sin(t * 0.23 + seed);       // 没进入战斗前：东张西望
+  if (kind === 'zombie' || kind === 'minion') {
+    const fl = kind === 'minion' ? 1.6 : 1;
+    P.armR.rotation.x = -1.45 + l.armR * 0.2 + 0.12 * Math.sin(t * 2.3 * fl + seed); P.armL.rotation.x = -1.45 + l.armL * 0.2 + 0.12 * Math.sin(t * 2.1 * fl + seed + 1);
+    roll += Math.sin(s.walked * 1.3 + seed) * 0.09 * (0.4 + mv) + 0.03 * Math.sin(t * 1.4 + seed);
+    hz = 0.18 * Math.sin(t * 0.9 + seed); lean += 0.12;
+    if (sw !== null) { const k = Math.sin(Math.sqrt(sw) * Math.PI); lean += 0.4 * k; P.armR.rotation.x = -1.45 - 0.7 * k; P.armL.rotation.x = -1.45 - 0.7 * k; }   // 往前一扑
+    if (kind === 'minion') y += Math.abs(Math.sin(t * 9 + seed)) * 0.28 * mv;                 // 小妖：一蹦一蹦
+  }
+  if (kind === 'skeleton') {
+    roll += 0.04 * Math.sin(t * 1.7 + seed);
+    for (const sh of o.shots || []) {
+      const u = (t - (sh.t - 1.2)) / 1.75; if (u < 0 || u > 1) continue;
+      const aim = E.outCubic(clamp(u / 0.18)) * (1 - clamp((u - 0.88) / 0.12)), draw = clamp((u - 0.18) / 0.5), rel = t >= sh.t;
+      P.armR.rotation.x = lerp(P.armR.rotation.x, -Math.PI / 2 - s.pitch, aim); P.armR.rotation.y = lerp(0, 0.1, aim);
+      P.armL.rotation.x = lerp(P.armL.rotation.x, -Math.PI / 2 - s.pitch, aim); P.armL.rotation.y = lerp(0, rel ? 0.2 : 0.2 + 0.7 * draw, aim);
+      lean += (rel ? -0.1 * (1 - clamp((t - sh.t) / 0.3)) : 0);
+    }
+  }
+  if (kind === 'boss') {
+    P.body.scale.set(1, 1 + 0.018 * Math.sin(t * 2.2), 1);                          // 呼吸
+    roll += 0.05 * Math.sin(t * 1.1) + Math.sin(s.walked * 0.9) * 0.06 * mv;          // 走起来很沉，左右晃
+    lean += 0.05;
+    for (const th of o.slams || []) {
+      const w0 = th - 0.7;
+      if (t >= w0 && t < th - 0.08) { const k = E.outCubic((t - w0) / 0.62); P.armR.rotation.x = -3.0 * k; P.armL.rotation.x = -2.7 * k; lean -= 0.22 * k; hx -= 0.25 * k; }
+      else if (t >= th - 0.08 && t < th + 0.5) { const k = E.outCubic(clamp((t - th + 0.08) / 0.12)), back = clamp((t - th - 0.15) / 0.35); P.armR.rotation.x = lerp(-3.0, -0.5, k) * (1 - back) + P.armR.rotation.x * back; P.armL.rotation.x = lerp(-2.7, -0.6, k) * (1 - back); lean += 0.35 * k * (1 - back); }
+    }
+    if (o.roar !== undefined && t >= o.roar - 0.4 && t < o.roar + 1.8) {
+      const k = Math.min(E.outCubic(clamp((t - o.roar + 0.4) / 0.4)), clamp((o.roar + 1.8 - t) / 0.4));
+      hx = lerp(hx, -0.7, k); lean -= 0.25 * k; P.armR.rotation.z = lerp(0.05, 1.3, k); P.armL.rotation.z = lerp(-0.05, -1.3, k); P.armR.rotation.x *= 1 - k; P.armL.rotation.x *= 1 - k;
+      roll += 0.04 * Math.sin(t * 40) * k;
+    } else { P.armR.rotation.z = 0.05; P.armL.rotation.z = -0.05; }
+    if (o.raise) { const k = o.raise; P.armR.rotation.x = lerp(P.armR.rotation.x, -2.9, k); }
+  }
+  if (sw !== null && kind !== 'zombie' && kind !== 'minion' && kind !== 'boss') { const k = Math.sin(Math.sqrt(sw) * Math.PI); P.armR.rotation.x = -1.6 * k - 0.2; P.armR.rotation.y = -0.4 * k; }
+  // 挨打：往后一仰
+  for (const kk of a.kicks) if (t >= kk.t && t < kk.t + 0.45) { const u = (t - kk.t) / 0.45; lean -= 0.4 * (1 - u) * (1 - u); hx += 0.2 * (1 - u); }
+  if (o.cheer) { const c = o.cheer, ph = t * 7 + seed * 2; P.armR.rotation.set(0, 0, 2.6 * c + 0.25 * Math.sin(ph)); P.armL.rotation.set(0, 0, -2.6 * c - 0.25 * Math.sin(ph + 1)); y += Math.abs(Math.sin(ph * 0.5)) * 0.35 * c; hx -= 0.25 * c; }
+  P.group.position.y = y;
+  P.head.rotation.set(hx, hy, hz);
+  P.body.position.y = 0; P.body.rotation.set(lean, 0, roll);
+  const hurt = a.kicks.some(k => t >= k.t && t < k.t + 0.5) || t >= dead;
+  P.material.color.set(hurt ? '#ff6060' : (P.base || '#ffffff'));
+  if (P.cape) P.cape.rotation.x = 0.15 + 0.12 * Math.sin(t * 3.1) + Math.min(0.5, sp * 0.12) + Math.max(0, -lean) * 0.8;
+  if (t >= dead) { const k = E.inCubic(clamp((t - dead) / 0.5)); P.body.rotation.z = k * Math.PI / 2; P.body.position.y = k * 0.1; const g = clamp((t - dead - 0.5) / 0.3); P.group.scale.setScalar((P.s0 || 1) * (1 - 0.6 * g)); }
+  else P.group.scale.setScalar(P.s0 || 1);
+  P.group.visible = t < dead + 0.78 && (o.from === undefined || t >= o.from);
+  return s;
+}
+
+export function cat(p0, p1, p2, p3, u) { const u2 = u * u, u3 = u2 * u; return p1.map((_, i) => 0.5 * (2 * p1[i] + (-p0[i] + p2[i]) * u + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * u2 + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * u3)); }
+
+export function spline(keys, k) { const n = keys.length - 1, f = clamp(k) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i; const g = j => keys[Math.max(0, Math.min(n, j))]; return cat(g(i - 1), g(i), g(i + 1), g(i + 2), u); }
+
+export const eyeOf = (a, t) => { const s = sample(a, t), cp = Math.cos(s.pitch); return { pos: [s.x, s.y + s.eye, s.z], tgt: [s.x + Math.sin(s.yaw) * cp * 6, s.y + s.eye + Math.sin(s.pitch) * 6, s.z - Math.cos(s.yaw) * cp * 6] }; };
+
+export const mixv = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+
+export function toast(g, t, t0, title, line, icon, o = {}) {
+  const dur = o.dur ?? 4.2, k = E.outCubic(prog(t, t0, 0.35)) * (1 - E.inOutSine(prog(t, t0 + dur - 0.4, 0.4)));
+  if (k <= 0) return;
+  const w = 560, h = 104, x = W - 24 - w * k, y = 26;
+  g.save();
+  g.fillStyle = 'rgba(33,33,33,0.96)'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#555555'; g.fillRect(x, y, w, 4); g.fillRect(x, y + h - 4, w, 4); g.fillRect(x, y, 4, h); g.fillRect(x + w - 4, y, 4, h);
+  O.pixelIcon(g, icon, x + 56, y + h / 2, 56);
+  HUD.mcText(g, title, x + 104, y + 42, { size: 28, color: o.color || '#ffff55' });
+  HUD.mcText(g, line, x + 104, y + 82, { size: 28, color: '#ffffff' });
+  g.restore();
+}
+
+export function card(g, t, t0, t1, kicker, text, o = {}) {
+  const a = env(t, t0, t1, 0.35, 0.35);
+  if (a <= 0) return;
+  const x = 40, y = o.y ?? 40;
+  O.setFont(g, o.size || 34, O.FONT.serif, 600);
+  const w = Math.max(g.measureText(text).width, O.measure(g, kicker, 20, O.FONT.sans, 700) * 1.25) + 64;
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = 'rgba(8,10,16,0.72)'; g.fillRect(x, y, w, 112);
+  g.fillStyle = O.COL.brass; g.fillRect(x, y, 4, 112);
+  O.kicker(g, kicker, x + 28, y + 38, 1, { align: 'left', size: 20, spacing: 4, color: O.COL.brass });
+  O.txt(g, text, x + 28, y + 86, { size: o.size || 34, family: O.FONT.serif, weight: 600, color: O.COL.bone, shadow: false });
+  g.restore();
+}
+
+export function dialog(g, t, t0, t1, name, text) {
+  const a = env(t, t0, t1, 0.2, 0.3); if (a <= 0) return;
+  const n = Math.floor(clamp((t - t0 - 0.2) / 0.06, 0, text.length));
+  const w = 980, h = 150, x = W / 2 - w / 2, y = 120;
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = 'rgba(12,10,20,0.78)'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#c9a227'; g.fillRect(x, y, w, 4); g.fillRect(x, y + h - 4, w, 4);
+  HUD.mcText(g, `[${name}]`, x + 32, y + 50, { size: 32, color: '#ffd36a' });
+  HUD.mcText(g, text.slice(0, n), x + 32, y + 104, { size: 34, color: '#ffffff' });
+  g.restore();
+}
+
+export function actionBar(g, t, t0, str, color = '#ffaa00', dur = 2.4) {
+  const a = env(t, t0, t0 + dur, 0.15, 0.4); if (a <= 0) return;
+  g.save(); g.globalAlpha = a; HUD.mcText(g, str, W / 2, H * 0.6, { size: 34, color, align: 'center' }); g.restore();
+}
+
+export const project = (st, x, y, z) => { const v = new THREE.Vector3(x, y, z).project(st.camera); return v.z > 1 ? null : [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+
+// =================================================================== EP07：每一关共用的部分
+import { Sim } from '../motion.js';
+import { SCENE, wordTime } from '../util.js';
+
+// 一关的模拟（按真时间轴；关卡模块见 src/levels/*.js）
+export function levelSim(mod) {
+  return once('sim:' + mod.SCENE, () => {
+    const sc = SCENE[mod.SCENE];
+    return mod.build(Sim, TL.duration + 1, { L, w: wordTime, S: id => SCENE[id], t0: sc.start, t1: sc.end });
+  });
+}
+
+// 一关的世界：方块（mod.CELLS，skip 里的类型另做）、远处的地、粒子；o.extra(S) 加这一关自己的东西
+export function levelWorld(mod, o = {}) {
+  return once('world:' + mod.SCENE, () => {
+    const st = new Stage({ preset: o.preset || 'cine_day', focus: o.focus || [0, 0, 0], shadowSpan: o.shadowSpan || 34, clouds: o.clouds ?? false, cloudY: o.cloudY || 90 });
+    st.scene.add(st.camera);
+    const skip = o.skip || new Set();
+    const v = new Voxels();
+    const skipCells = o.skipCells || new Set(Object.keys(mod.GATES || {}));
+    for (const [k, type] of mod.CELLS) { if (skip.has(type) || skipCells.has(k)) continue; const [x, y, z] = k.split(',').map(Number); v.set(x, y, z, type); }
+    st.add(buildVoxelMesh(v));
+    if (o.ground) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: o.ground })); m.rotation.x = -Math.PI / 2; m.position.set(0, o.groundY ?? -1.6, 0); m.receiveShadow = true; st.add(m); }
+    const S = { st, v, mod, fx: new Bursts(1600), glow: new F.Glow(o.glowMax || 6000) };
+    st.add(S.fx.mesh); st.add(S.glow.points);
+    if (o.extra) o.extra(S);
+    return S;
+  });
+}
+
+// 怪的模型和动作选项（第一次用到时建）
+export function ensureModels(S, G, o = {}) {
+  if (S.models) return;
+  S.models = {}; S.mobOpt = {};
+  for (const m of G.mobs) {
+    const P = (o.makeModel && o.makeModel(m)) || makeMob(m.kind); S.st.add(P); S.models[m.id] = P;
+    const a = G[m.id], ch = a.tasks.find(k => k.kind === 'chase');
+    S.mobOpt[m.id] = { kind: m.poseAs || m.kind, seed: m.id.charCodeAt(m.id.length - 1) + m.id.length * 3, aggro: ch ? ch.t0 : undefined, from: m.from, rise: m.rise,
+      shots: (G.shots || []).filter(q => q.from === m.id), slams: m.boss ? G.hits.filter(h => h[1] === m.id).map(h => h[0]) : [], roar: m.roar };
+  }
+}
+
+// 战斗特效（全部挂在模拟出来的事件上）：砍中火花 + 重击金星、剑弧（挂在相机上）、击杀经验球、死亡白烟、Boss 砸地冲击波、镜头抖动
+export function combatFX(S, G) {
+  if (S.cfx) return S.cfx;
+  const { st, glow } = S;
+  const eye = t => { const s = sample(G.me, t); return [s.x, s.y + 1.3, s.z]; };
+  const posOf = (id, t) => { const s = sample(G[id], Math.min(t, G[id].deadAt)); return [s.x, s.y, s.z]; };
+  const bossIds = new Set(G.mobs.filter(m => m.boss).map(m => m.id));
+  const hy = id => (bossIds.has(id) ? 2.6 : 1.3);
+  const myHits = G.hits.filter(h => h[1] === 'me');
+  myHits.forEach(([t, , tgt, dmg], i) => {
+    const p = posOf(tgt, t), c = [p[0], p[1] + hy(tgt), p[2]];
+    glow.emit(t, 0.45, 16, F.P.burst(c, 3.4, 5, 0.16), ['#ffffff', '#ffe9a0', '#ffd36a'], 100 + i);
+    if (dmg >= 12) glow.emit(t, 0.75, 30, F.P.burst(c, 5.8, 3, 0.22), ['#ffd36a', '#ffb020', '#ffffff'], 300 + i);
+    S.fx.add(t, c, { n: 10, speed: 1.4, gravity: 6, size: 0.06, colors: ['#ff5555', '#aa2222'], seed: 400 + i, life: 0.5 });
+  });
+  for (const m of G.mobs) {
+    const a = G[m.id]; if (a.deadAt === Infinity) continue;
+    const p = posOf(m.id, a.deadAt), c = [p[0], p[1] + 0.6, p[2]], t0 = a.deadAt + 0.8;
+    glow.emit(t0, 1.3, m.boss ? 60 : 9, F.P.homing(c, dt => eye(t0 + dt), 0.16), ['#b8ff50', '#f0ff70', '#80ff40'], 500 + m.id.length * 7 + m.id.charCodeAt(m.id.length - 1));
+    S.fx.add(a.deadAt + 0.7, c, { n: m.boss ? 160 : 26, speed: m.boss ? 3 : 1.2, gravity: -0.8, size: m.boss ? 0.16 : 0.1, colors: m.boss ? ['#ffd36a', '#fff2b0', '#ffffff'] : ['#ffffff', '#dddddd'], seed: 600 + m.id.charCodeAt(m.id.length - 1), life: 1.0, up: 0.5 });
+  }
+  const slams = G.hits.filter(h => bossIds.has(h[1])).map(h => ({ t: h[0] - 0.05, id: h[1] }));
+  const slamRings = slams.map(() => { const m = F.makeRing('#c070ff'); st.add(m); return m; });
+  const warn = slams.map(() => { const m = F.makeRune('#ff3030'); st.add(m); return m; });
+  slams.forEach((s, i) => { const p = posOf(s.id, s.t); glow.emit(s.t, 0.8, 40, F.P.burst([p[0], p[1] + 0.3, p[2]], 4, 6, 0.2), ['#8a6a5a', '#b09080', '#c070ff'], 800 + i); });
+  const arcs = [F.makeArc('#e8f4ff'), F.makeArc('#e8f4ff')], bigArc = F.makeArc('#ffe08a');
+  [...arcs, bigArc].forEach(m => st.camera.add(m));
+  const finals = new Set(G.mobs.filter(m => m.boss).map(m => G[m.id].deadAt - 0.02));
+  S.cfx = {
+    slams,
+    update(t) {
+      arcs.forEach(m => { m.visible = false; }); bigArc.visible = false;
+      myHits.forEach(([ht, , , dmg], i) => { if (t >= ht - 0.08 && t < ht + 0.2) (finals.has(ht) || dmg >= 15 ? F.arcAt(bigArc, t, ht - 0.08, 0.3, false, 1.6) : F.arcAt(arcs[i % 2], t, ht - 0.08, 0.22, i % 2 === 1, 1)); });
+      slams.forEach((s, i) => { const p = posOf(s.id, s.t); F.ringAt(slamRings[i], t, s.t, 0.7, [p[0], p[1] + 0.08, p[2]], 0.6, 7, 0.9); F.runeAt(warn[i], t, s.t - 0.75, s.t, [p[0], p[1] + 0.06, p[2] - 1.2], 3.2, 0.8); });
+      let sh = 0; for (const s of slams) sh = Math.max(sh, 0.12 * env(t, s.t, s.t + 0.35, 0.02, 0.33));
+      for (const tf of finals) sh = Math.max(sh, 0.18 * env(t, tf, tf + 0.6, 0.02, 0.5));
+      return sh;
+    },
+  };
+  return S.cfx;
+}
+
+// 每一帧：摆怪、放相机（第一人称；cut(t) 返回 {pos, tgt, fov} 时由过场接管）、手、特效。返回 { st, cut, me }
+export function playFrame(S, G, t, o = {}) {
+  const st = S.st;
+  ensureModels(S, G, o);
+  for (const m of G.mobs) poseAgent(S.models[m.id], G[m.id], t, { ...S.mobOpt[m.id], ...(o.mobOpt ? o.mobOpt(m, t) : {}) });
+  const me = sample(G.me, t);
+  let roll = 0; for (const kk of G.me.kicks) if (t >= kk.t && t < kk.t + 0.5) { const k = 1 - (t - kk.t) / 0.5; roll = -Math.sin(k * k * k * k * Math.PI) * 14 * Math.PI / 180; }
+  const bv = placeCamera(st.camera, me, { roll });
+  const cut = o.cut ? o.cut(t) : null;
+  if (cut) { st.camera.rotation.order = 'YXZ'; st.camera.position.set(...cut.pos); st.camera.lookAt(...cut.tgt); st.camera.updateMatrixWorld(); }
+  const fov = (cut && cut.fov) || 70;
+  if (st.camera.fov !== fov) { st.camera.fov = fov; st.camera.updateProjectionMatrix(); }
+  st.focus.set(cut ? cut.tgt[0] : me.x, cut ? cut.tgt[1] - 2 : me.y, cut ? cut.tgt[2] : me.z); st.placeSun();
+  if (!S.hand) { S.hand = makeHand(o.items || {}); st.camera.add(S.hand.group); }
+  S.hand.group.visible = !cut;
+  S.hand.update(me, swingAt(G.me, t), heldAt(G.me, t), bv);
+  S.fx.update(t);
+  const shake = combatFX(S, G).update(t) + (o.shake ? o.shake(t) : 0);
+  S.glow.update(t);
+  if (shake > 0) { st.camera.translateX(Math.sin(t * 91) * shake * (cut ? 0.6 : 1)); st.camera.translateY(Math.sin(t * 77 + 1) * shake * 0.7 * (cut ? 0.6 : 1)); }
+  return { st, cut, me };
+}
+
+// HUD：准星、快捷栏（血、经验）、怪头上的名字和血条、伤害数字、Boss 血条
+export function hud(g, t, G, st, o = {}) {
+  HUD.crosshair(g, 0.9);
+  const held = heldAt(G.me, t).item;
+  HUD.hotbar(g, [held ? { icon: `sprite:sword:${held}` } : null, ...(o.slots || [{ icon: 'sprite:apple:apple', n: 5 }])], 0, { hearts: G.hpAt('me', t) / 2, xp: clamp(o.xp ?? ((t / TL.duration) * 3.3) % 1), level: o.level ?? 1 });
+  for (const m of G.mobs) {
+    if (m.boss) continue;
+    const a = G[m.id]; if (t >= a.deadAt + 0.6 || (m.from !== undefined && t < m.from + 0.4)) continue;
+    const s = sample(a, Math.min(t, a.deadAt));
+    const p = project(st, s.x, s.y + (m.labelY || 2.3), s.z); if (!p) continue;
+    const d = Math.hypot(s.x - st.camera.position.x, s.z - st.camera.position.z); if (d > 15) continue;
+    const hp = G.hpAt(m.id, t), k = clamp(1.4 - d / 15);
+    g.save(); g.globalAlpha = k;
+    HUD.mcText(g, `${m.name}  ${hp}/${m.hp}`, p[0], p[1], { size: 26, color: hp < m.hp / 2 ? '#ff5555' : '#ffffff', align: 'center' });
+    g.restore();
+  }
+  const bossIds = new Set(G.mobs.filter(m => m.boss).map(m => m.id));
+  for (const [tt, who, tgt, dmg] of G.hits) {
+    if (who !== 'me' || t < tt || t > tt + 0.9) continue;
+    const s = sample(G[tgt], tt), u = (t - tt) / 0.9, p = project(st, s.x + 0.3, s.y + (bossIds.has(tgt) ? 3.4 : 2.0) + u * 0.8, s.z); if (!p) continue;
+    g.save(); g.globalAlpha = 1 - u * u;
+    HUD.mcText(g, `-${dmg}`, p[0], p[1], { size: 40 - u * 8, color: dmg >= 15 ? '#ffaa00' : '#ffff55', align: 'center' });
+    g.restore();
+  }
+  for (const m of G.mobs) {
+    if (!m.boss) continue;
+    const a = env(t, m.barFrom ?? -1, G[m.id].deadAt + 1.2, 0.3, 0.4); if (a <= 0) continue;
+    const hp = G.hpAt(m.id, t) / m.hp, w = 760, x = W / 2 - w / 2, y = 64;
+    g.save(); g.globalAlpha = a;
+    HUD.mcText(g, m.name, W / 2, y - 12, { size: 30, color: '#ffffff', align: 'center' });
+    g.fillStyle = m.barBack || '#3a1030'; g.fillRect(x, y, w, 16); g.fillStyle = m.barColor || '#d0308a'; g.fillRect(x, y, w * hp, 16);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x, y, w * hp, 4);
+    g.restore();
+  }
+}
+
+// 屏幕闪一下（打雷、终结技、升级）
+export function flash(g, t, t0, dur, rgb, a0) { const k = 1 - (t - t0) / dur; if (k > 0 && k <= 1) { g.fillStyle = `rgba(${rgb},${a0 * k * k})`; g.fillRect(0, 0, W, H); } }
+
+// 关卡标题（进门后：地图名 + 作者 + 年份，像 RPG 地图里的区域标题）
+export function areaTitle(g, t, t0, t1, big, small, o = {}) {
+  const a = env(t, t0, t1, 0.5, 0.6); if (a <= 0) return;
+  g.save(); g.globalAlpha = a;
+  const y = o.y ?? 250;
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(8,6,4,0)'); gr.addColorStop(0.5, 'rgba(8,6,4,0.62)'); gr.addColorStop(1, 'rgba(8,6,4,0)');
+  g.fillStyle = gr; g.fillRect(0, y - 110, W, 170);
+  O.kicker(g, small, W / 2, y - 62, 1, { size: 26, spacing: 12, color: o.color || '#ffd36a', family: O.FONT.serif, weight: 600 });
+  O.txt(g, big, W / 2, y + 22, { size: o.size || 78, family: O.FONT.serif, weight: 900, color: '#fff6dc', spacing: 8, align: 'center', shadowBlur: 24, shadowColor: o.shadow || 'rgba(255,190,60,0.5)' });
+  const wv = 560 * E.outCubic(prog(t, t0 + 0.2, 0.9)); g.fillStyle = o.color || '#c9a227'; g.fillRect(W / 2 - wv / 2, y + 44, wv, 3);
+  g.restore();
+}
