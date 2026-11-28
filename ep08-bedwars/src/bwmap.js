@@ -3,7 +3,7 @@
 // 每座队伍岛按"朝向中间"的局部坐标搭：u 往右、v 往前（朝中间）。床在岛中间偏前，资源点在最后面，商店在左后、团队升级在右后。
 import { makeMap, hash } from './levels/lib.js';
 
-const R_TEAM = 30, R_DIA = 17;
+const R_TEAM = 26, R_DIA = 18;   // 钻石岛和两边队伍的前台对齐：蓝队前台往西直搭 13 格到钻石岛，钻石岛往北直搭 13 格到红队前台
 export const TEAMS = {
   blue: { c: [0, R_TEAM], f: [0, -1] },
   red: { c: [-R_TEAM, 0], f: [1, 0] },
