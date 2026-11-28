@@ -12,7 +12,7 @@ import { mixPreset } from '../world.js';
 
 const sim = () => levelSim(R);
 import { blockMesh } from '../voxel.js';
-const woolItem = () => { const g = new THREE.Group(), b = blockMesh('wool_blue', 0.36); b.rotation.set(0.5, 0.7, 0); g.add(b); return g; };
+const woolItem = () => { const g = new THREE.Group(), b = blockMesh('wool_blue', 0.36); b.rotation.set(0.5, 0.7, 0); g.add(b); g.userData.block = true; return g; };
 const SKY = () => once('reel:sky', () => mixPreset('cine_day', 'cine_morning', 0.35));
 function world() {
   return levelWorld(R, { preset: SKY(), focus: [0, 0, -10], shadowSpan: 30, ground: '#4f7a3a', groundY: -1.6, clouds: true, cloudY: 40,

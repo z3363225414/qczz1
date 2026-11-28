@@ -31,7 +31,7 @@ function placeBed(st, team, foot, head) {
   st.add(b); return b;
 }
 // 手里拿的东西（第一人称）
-const woolItem = c => () => { const g = new THREE.Group(), b = blockMesh(c, 0.36); b.rotation.set(0.5, 0.7, 0); g.add(b); return g; };
+const woolItem = c => () => { const g = new THREE.Group(), b = blockMesh(c, 0.36); b.rotation.set(0.5, 0.7, 0); g.add(b); g.userData.block = true; return g; };
 const HAND_ITEMS = () => ({
   sword: itemMesh('sword', 'sword_wood', 0.62), pickaxe: itemMesh('pickaxe', 'pickaxe_iron', 0.62), axe: itemMesh('axe', 'axe_iron', 0.62), shears: itemMesh('shears', 'shears', 0.5),
   wool_blue: woolItem('wool_blue')(), end_stone: woolItem('end_stone')(), glass: woolItem('glass')(), planks: woolItem('planks')(),

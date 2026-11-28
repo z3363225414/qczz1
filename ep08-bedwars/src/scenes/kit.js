@@ -26,19 +26,38 @@ export function makeHand(extra = {}) {
   const items = { ...extra, sword_iron: itemMesh('sword', 'sword_iron', 0.62), sword_diamond: itemMesh('sword', 'sword_diamond', 0.62), sword_jade: itemMesh('sword', 'sword_jade', 0.66) };
   // 第五轮：玉剑一直带着一层淡淡的绿光
   const jg = F.makeOrb('#7fffb0', 0.32); { const bb = new THREE.Box3().setFromObject(items.sword_jade), c = new THREE.Vector3(); bb.getCenter(c); jg.position.copy(c); jg.visible = true; items.sword_jade.add(jg); }
-  let cur = null;
+  let cur = null, lastV = 0;
   return {
     group: root,
-    update(s, sw, held, bv) {
-      if (held.item !== cur) {
-        if (cur && items[cur]) hand.remove(items[cur]);
+    update(s, sw, held, bv, dyn = {}) {
+      const TV = (typeof window !== 'undefined' && window.__HANDP && window.__HANDP.v) || 0;
+      if (held.item !== cur || TV !== lastV) {
+        lastV = TV;
+        if (cur && items[cur]) { const o = items[cur].userData.holder || items[cur]; if (o.parent) o.parent.remove(o); }
         cur = held.item;
         const m = cur && items[cur];
         // EP08：剑身平面朝镜头（EP07 是刃朝镜头，看着像一根棍）
-        if (m) { m.position.set(0.0, -0.02, -0.12); m.rotation.set(...(extra.rot && extra.rot[cur] || [-Math.PI / 2 - 0.35, 0.15, 0.25])); hand.add(m); }
+        // EP08（用户反馈：物品陷进手里）：握点和第三人称玩家模型一样——拳头那一端、手臂正面外侧，柄横着穿过拳头，刃朝前
+        const T = (typeof window !== 'undefined' && window.__HANDP) || {};
+        if (m) {
+          // holder 的原点就是拳头；物品挪到 holder 里让柄（像素图左下角）正好落在原点上
+          if (!m.userData.holder) { const h = new THREE.Group(); h.add(m); m.userData.holder = h; }
+          // 方块（羊毛、末地石……）不是像素图：直接托在拳头前面一点
+          const h = m.userData.holder, sz = m.scale.x, blk = m.userData.block, off = T.off || (blk ? [0.02, -0.06, -0.12] : [0.344 * sz, 0.344 * sz, 0]);
+          m.position.set(...off); m.rotation.set(0, 0, 0);
+          h.position.set(...(T.pos || [0, -11.5 * PX, -2.4 * PX])); h.rotation.set(...((extra.rot && extra.rot[cur]) || T.rot || (blk ? [0.35, 0, -0.3] : [0.5, 0, -3 * Math.PI / 4])));
+          grip.add(h);
+        }
       }
-      sway.rotation.set((s.pitch - s.armPitch) * 0.16, -(s.yaw - s.armYaw) * 0.16, 0);
-      sway.position.set(bv.x * 0.6, bv.y * 0.6, 0);
+      // EP08（用户反馈：手持太死板）——手是"跟着"身体的，不是钉在屏幕上：
+      //   惯性：转头时手落后（往转向的反方向偏、带一点侧倾），停下再追上来；
+      //   走路：左右划弧 + 上下颠（比视角晃动大一些），冲刺时手压低、往前倾；
+      //   呼吸：站着不动时轻轻起伏；砍中：拳头往回一顿；被打：手往下一沉再回来。
+      const t = dyn.t || 0, yv = clamp((dyn.yawV || 0) / 4, -1, 1), pv = clamp((dyn.pitchV || 0) / 4, -1, 1);
+      const run = clamp(((dyn.sp || 0) - 4.4) / 1.3), still = clamp(1 - (dyn.sp || 0) / 1.5);
+      const br = Math.sin(t * 1.9) * still, hit = dyn.hitK || 0, hurt = dyn.hurtK || 0;
+      sway.rotation.set((s.pitch - s.armPitch) * 0.3 - pv * 0.10 + br * 0.012 + run * 0.10, -(s.yaw - s.armYaw) * 0.3 - yv * 0.16, -yv * 0.10 + bv.roll * 1.6);
+      sway.position.set(bv.x * 1.25 - yv * 0.05, bv.y * 1.3 + br * 0.006 - run * 0.035 + pv * 0.03 - hurt * 0.06, hit * 0.035 + run * 0.02);
       equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
       // EP08：蓄力（手往后、往上收）→ 挥出（沿弧线扫过去）→ 收势（余势慢慢回来）；sw 是 swingAtPose 的结果（或 null）
       const pull = sw ? sw.pull : 0, arc = sw ? sw.arc : 0, fo = sw ? sw.follow : 0;
@@ -268,7 +287,12 @@ export function playFrame(S, G, t, o = {}) {
   st.focus.set(cut ? cut.tgt[0] : me.x, cut ? cut.tgt[1] - 2 : me.y, cut ? cut.tgt[2] : me.z); st.placeSun();
   if (!S.hand) { S.hand = makeHand(o.items || {}); st.camera.add(S.hand.group); }
   S.hand.group.visible = !cut;
-  S.hand.update(me, swingAtPose(G.me.swings, t), heldAt(G.me, t), bv);
+  // 手的动态：转头角速度（前后 25 毫秒差分，模拟是光滑的）、速度、砍中 / 被打的衰减量
+  const m0 = sample(G.me, t - 0.025), m1 = sample(G.me, t + 0.025);
+  let dyw = m1.yaw - m0.yaw; while (dyw > Math.PI) dyw -= 2 * Math.PI; while (dyw < -Math.PI) dyw += 2 * Math.PI;
+  let hitK = 0; for (const h of G.hits) if (h[1] === 'me' && t >= h[0]) hitK = Math.max(hitK, Math.exp(-(t - h[0]) / 0.07) * clamp((t - h[0]) / 0.015));
+  let hurtK = 0; for (const k of G.me.kicks) if (t >= k.t) hurtK = Math.max(hurtK, Math.sin(Math.PI * clamp((t - k.t) / 0.35)));
+  S.hand.update(me, swingAtPose(G.me.swings, t), heldAt(G.me, t), bv, { t, yawV: dyw / 0.05, pitchV: (m1.pitch - m0.pitch) / 0.05, sp: Math.hypot(me.vx, me.vz), hitK, hurtK });
   S.fx.update(t);
   const shake = combatFX(S, G).update(t) + (o.shake ? o.shake(t) : 0);
   S.glow.update(t);
