@@ -17,7 +17,9 @@ export const RED_DEF = defenseLayers(R.bed, ['end_stone', 'planks', 'wool_red'],
 
 export const START = [0.5, 1, 19.5];
 export const START_YAW = 0;
-const P = (id, kind, name, pos, team, o = {}) => ({ id, kind, name, pos, hp: 20, team, ...o });
+// 起床战争里击杀不掉经验球（noOrbs）；画面外被击杀的（offscreen）连死亡白烟也不出
+const OFF = new Set(['r1', 'r2', 'r3', 'g1', 'g2', 'y1', 'y2']);
+const P = (id, kind, name, pos, team, o = {}) => ({ id, kind, name, pos, hp: 20, team, noOrbs: true, offscreen: OFF.has(id), ...o });
 export const MOBS = [
   P('b1', 'player', 'Kestrel', [-2.5, 1, 25.5], 'blue'), P('b2', 'player', 'Marlo', [4.5, 1, 25.5], 'blue'), P('b3', 'player', 'Sprig', [1.5, 1, 30.0], 'blue'),
   P('r1', 'player', 'Ash', [-28.5, 1, 2.5], 'red'), P('r2', 'player', 'Bramble', [-30.5, 1, -1.5], 'red'), P('r3', 'player', 'Cinder', [-27.5, 1, -3.5], 'red'), P('r4', 'player', 'Dusk', [-31.5, 1, 1.5], 'red'),

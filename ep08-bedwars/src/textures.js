@@ -160,6 +160,8 @@ const TILE_DEFS = {
   diamond: () => bevel('#5fded5', '#c9fff9', '#2aa69c', (x, y) => ((x + y) % 6 === 0 ? hex('#8ff0e8') : null)),
   emerald: () => bevel('#35c66a', '#a9f6c2', '#1c8f47', (x, y) => (Math.abs(x - 7.5) + Math.abs(y - 7.5) < 5 ? hex('#4fe08a') : null)),
   copper: () => bevel('#c46a3c', '#f0a070', '#8a4220', (x, y) => ((x * 3 + y) % 7 === 0 ? hex('#d88050') : null)),
+  // EP08：TNT 的侧面（红底、中间一道白带、带上画三个深色小块代替字）
+  tnt: () => paint(34, (x, y, r) => (y >= 5 && y <= 10 ? ((y >= 6 && y <= 9) && [3, 4, 7, 8, 11, 12].includes(x) ? hex('#2a2a2a') : mul(hex('#e8e8e8'), 0.96 + r() * 0.06)) : mul(hex(x % 4 === 0 ? '#9c2a1e' : '#c8382a'), 0.95 + r() * 0.08))),
   craft_top: craftTop, craft_side: craftSide, glass, lantern, snow, clay, dark_planks: darkPlanks,
   cobble, water, lava, ice, farmland_top: farmland, wheat,
   // 命令方块：棕橙色的底、中间一个小方框（原创的像素画，只取“命令方块”的大意）
@@ -485,6 +487,24 @@ const SPR = {
     return d < 4.2 && (x + y) % 3 !== 0 ? (d < 2 ? 'w' : 'l') : null;
   });
 })();
+// EP08：斧子、剪刀（起床战争拆床用）
+(() => {
+  const grid = f => Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => f(x, y) || '.').join(''));
+  SPR.axe = grid((x, y) => {
+    if (x + y === 15 && x >= 2 && x <= 11) return 'k';                     // 斧柄：左下到右上
+    if (x + y === 16 && x >= 3 && x <= 10) return 'a';
+    const hx = x - 10.5, hy = y - 4.5;                                    // 斧头：右上角一块
+    if (hx > -3.2 && hx < 3.5 && hy > -3.6 && hy < 2.6 && hx - hy > -3.4 && !(hx < -0.5 && hy > 0.8)) return Math.abs(hx - hy) > 3.4 || hy < -3 ? 'a' : (hx > 1.6 ? 'w' : 'l');
+    return null;
+  });
+  SPR.shears = grid((x, y) => {
+    const ring = (cx, cy) => { const d = Math.hypot(x - cx, y - cy); return d > 1.2 && d < 2.6; };
+    if (ring(4, 11) || ring(8.5, 12.5)) return 'r';                        // 两个把手（红）
+    if (x + y >= 13 && x + y <= 15 && x >= 5 && x <= 13 && y >= 2 && y <= 9) return x + y === 13 ? 'a' : 'w';   // 一片刀刃
+    if (x - y >= -1 && x - y <= 1 && x >= 6 && x <= 12 && y >= 6 && y <= 12) return x - y === 1 ? 'a' : 'l';     // 另一片
+    return null;
+  });
+})();
 export const SPRITE_PAL = {
   ingot_iron: { a: '#4a4a4e', w: '#ffffff', l: '#d8d8dc', d: '#8a8a90' },
   ingot_gold: { a: '#6a4a06', w: '#fff6c0', l: '#ffd84a', d: '#b8860b' },
@@ -498,6 +518,9 @@ export const SPRITE_PAL = {
   sword_glow: { a: '#6a5a20', w: '#ffffff', l: '#fff0b0', g: '#ffd36a', k: '#3a6aa0' },         // EP07：亡灵那一关的辉光剑
   sword_dark: { a: '#12081c', w: '#f0d8ff', l: '#7a3ab0', g: '#ff3a3a', k: '#2a1a0a' },
   pickaxe_iron: { a: '#3a3a44', w: '#d8dde2', k: '#7a5230' },
+  sword_wood: { a: '#3a2412', w: '#d9b27a', l: '#a8794a', g: '#6b4a2b', k: '#4a3018' },
+  axe_iron: { a: '#2e2e36', w: '#ffffff', l: '#c8d0d8', k: '#7a5230' },
+  shears: { a: '#2e2e36', w: '#ffffff', l: '#c8d0d8', r: '#c8423b' },
   pickaxe_diamond: { a: '#1d4f4b', w: '#7fe9df', k: '#7a5230' },
   chest_iron: { a: '#2a2f36', l: '#b8c2ca', w: '#eef4f8' },
   heart: { a: '#4a0a0a', l: '#e0262e', w: '#ffb3b3' },

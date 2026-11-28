@@ -227,9 +227,9 @@ export function combatFX(S, G) {
     S.fx.add(t, c, { n: 10, speed: 1.4, gravity: 6, size: 0.06, colors: ['#ff5555', '#aa2222'], seed: 400 + i, life: 0.5 });
   });
   for (const m of G.mobs) {
-    const a = G[m.id]; if (a.deadAt === Infinity) continue;
+    const a = G[m.id]; if (a.deadAt === Infinity || m.offscreen) continue;   // EP08：画面外被击杀的不出特效
     const p = posOf(m.id, a.deadAt), c = [p[0], p[1] + 0.6, p[2]], t0 = a.deadAt + 0.8;
-    glow.emit(t0, 1.3, m.boss ? 60 : 9, F.P.homing(c, dt => eye(t0 + dt), 0.16), ['#b8ff50', '#f0ff70', '#80ff40'], 500 + m.id.length * 7 + m.id.charCodeAt(m.id.length - 1));
+    if (!m.noOrbs) glow.emit(t0, 1.3, m.boss ? 60 : 9, F.P.homing(c, dt => eye(t0 + dt), 0.16), ['#b8ff50', '#f0ff70', '#80ff40'], 500 + m.id.length * 7 + m.id.charCodeAt(m.id.length - 1));
     S.fx.add(a.deadAt + 0.7, c, { n: m.boss ? 160 : 26, speed: m.boss ? 3 : 1.2, gravity: -0.8, size: m.boss ? 0.16 : 0.1, colors: m.boss ? ['#ffd36a', '#fff2b0', '#ffffff'] : ['#ffffff', '#dddddd'], seed: 600 + m.id.charCodeAt(m.id.length - 1), life: 1.0, up: 0.5 });
   }
   const slams = G.hits.filter(h => bossIds.has(h[1])).map(h => ({ t: h[0] - 0.05, id: h[1] }));
