@@ -24,7 +24,7 @@
 - [x] 9. 场景与 HUD（`src/scenes/bw.js`）：联系表 36 帧检查过；封面两张（`out/cover.png`、`out/cover-4x3.png`）。
 - [x] 10. 全片复查：leveltest all OK；smoothtest 整局 OK（转身 175°/s、角加速度 1380、jerk 2739、挥剑 16/16）；probe 只有 186.4 秒搭路跳剪一处（硬切）。→ `EP08: render-ready`。
 - [x] 11. 120 帧分段渲染：15 个云端会话 × 2 段（共 30 段、35405 帧）→ 拼接 + 按 shop / mid / raid / final 切 5 段（76–80 MB），帧数逐段核对。分段已从仓库撤掉。
-- [x] 12. 预览（60 帧帧混合、5 Mbps、5 段）已发用户；publish.md、README 成品表；定时任务已删。**EP08 完成。**
+- [x] 12. 预览（60 帧帧混合、5 Mbps、5 段）已发用户；publish.md、README 成品表；定时任务已删。第一版成片已发；**用户反馈（FEEDBACK 最后一节）后返工中**，见下面“返工（第二版成片）”。
 
 ## 环境（新会话要先装好）
 
@@ -38,3 +38,13 @@ cd models && curl -fsSLO https://github.com/k2-fsa/sherpa-onnx/releases/download
 字体源：`npm pack @expo-google-fonts/noto-sans-sc@0.4.4 @expo-google-fonts/noto-serif-sc@0.4.4`；像素字体用 `git ls-remote --tags https://github.com/TakWolf/fusion-pixel-font` 取 tag，
 下载 `releases/download/<tag>/fusion-pixel-font-12px-proportional-ttf-v<tag>.zip`；按 `NotoSansSC-{Medium,Bold,Black}.otf`、`NotoSerifSC-{SemiBold,Black}.otf`、`fusion-pixel.ttf` 软链接到 `/home/user/fontsrc`。
 环境 `mc-video（我的世界视频）` 已放行 huggingface、pytorch、GitHub 附件等。渲染需要 playwright 和 Chromium（云端容器里已预装）。
+
+
+## 返工（第二版成片，2026-11-28 用户反馈后）
+
+- [x] 记 FEEDBACK（音乐太大、床没盖住 / 没露出来、回放旁白对不上、没结束语、敌人不打）
+- [x] 稿子：R06 改成说床被挖掉；加结束语 V05–V07；music_gain 0.6 → 0.3（`a159f4b`）→ 配音会话 01Gwq2xKHFzz41CTA2zAmRW5 配这 4 句
+- [x] 床模型按中心摆（之前偏出去一格多）；挖床有裂纹；拆床通道两格高；敌人真打（不横移、打中我）；中间岛和绿队正面交手；红队沿桥追；计分板按最终击杀（`3d4ea16`）
+- [x] audio.py：music_gain 管整条配乐，打印“说话时音乐比人声低多少 dB”（0.3 时 21 dB）（`21672f6`）
+- [ ] 4 句到齐 → `python3 tools/tts.py ep08-bedwars` → leveltest / smoothtest → cues → audio（看 dB）→ 封面 → 联系表 → `EP08: render-ready (v2)` 
+- [ ] 15 个渲染会话（render_parts.sh 已修好游离 HEAD 的推送）→ 拼接切段 → 提交 → 预览发用户
