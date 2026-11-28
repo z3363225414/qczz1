@@ -11,7 +11,8 @@
 ## 进度
 
 - [x] 1. 仓库骨架
-- [ ] 2. 动作系统重做（anim.js、motion.js、smoothtest；第一人称 + 别的玩家）
+- [x] 2. 动作系统重做（`src/anim.js`、`motion.js`、`tools/smoothtest.mjs`、`tools/test_anim.mjs`；第一人称 + 别的玩家）
+  对比 EP07（motiontest 场景）：角加速度 4806 → 1139°/s²；位置 jerk 129803 → 3197 m/s³；晃动尖角 1.62 → 0.17；段间速度 0 → 63%；别人四肢尖峰 0.097 → 0.012；挥剑蓄力 / 收势 0/6 → 6/6。
 - [ ] 3. 自适应动态模糊 + 15 秒动作样片 → **发给用户确认流畅（检查点）**
 - [ ] 4. 史实与规则查证 → facts.md
 - [ ] 5. 分镜旁白 → script.json

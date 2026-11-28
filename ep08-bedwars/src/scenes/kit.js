@@ -11,6 +11,7 @@ import * as O from '../overlay.js';
 import * as HUD from '../hud.js';
 import { once, at } from '../kit.js';
 import { sample, placeCamera, swingAt, heldAt, limbs } from '../motion.js';
+import { swingAtPose, ease as EZ } from '../anim.js';
 
 export { once, at };
 
@@ -38,16 +39,17 @@ export function makeHand(extra = {}) {
       sway.rotation.set((s.pitch - s.armPitch) * 0.16, -(s.yaw - s.armYaw) * 0.16, 0);
       sway.position.set(bv.x * 0.6, bv.y * 0.6, 0);
       equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
-      const p = sw ?? 0, a = Math.sin(Math.sqrt(p) * Math.PI), b = Math.sin(p * p * Math.PI);
-      swing.position.set(-0.22 * a, 0.11 * Math.sin(Math.sqrt(p) * Math.PI * 2), -0.11 * Math.sin(p * Math.PI));
-      swing.rotation.set(-a * 0.77, -b * 0.35, -a * 0.35);
+      // EP08：蓄力（手往后、往上收）→ 挥出（沿弧线扫过去）→ 收势（余势慢慢回来）；sw 是 swingAtPose 的结果（或 null）
+      const pull = sw ? sw.pull : 0, arc = sw ? sw.arc : 0, fo = sw ? sw.follow : 0;
+      swing.position.set(-0.24 * arc + 0.05 * pull, 0.10 * Math.sin(arc * Math.PI) + 0.06 * pull, -0.13 * arc + 0.09 * pull);
+      swing.rotation.set(-arc * 0.85 + 0.38 * pull + fo * 0.3, -0.38 * arc + fo * 0.25, -arc * 0.4 - 0.12 * pull);
       grip.rotation.set(1.95, 0.42, 0.05);
     },
   };
 }
 
 export function poseAgent(P, a, t, o = {}) {
-  const kind = o.kind, dead = a.deadAt, s = sample(a, Math.min(t, dead + 0.02)), l = limbs(s), sw = swingAt(a, t);
+  const kind = o.kind, dead = a.deadAt, s = sample(a, Math.min(t, dead + 0.02)), l = limbs(s), sp0 = swingAtPose(a.swings, t), sw = sp0 ? sp0.arc : null, pull = sp0 ? sp0.pull : 0;
   const sp = Math.hypot(s.vx, s.vz), mv = clamp(sp / 3), seed = o.seed || 0;
   let y = s.y, lean = 0, roll = 0;
   if (o.rise !== undefined) { const k = clamp((t - o.rise) / 1.3); y -= (1 - E.outCubic(k)) * 1.9; lean += (1 - k) * 0.5; roll += Math.sin(t * 14) * 0.08 * (1 - k); }
@@ -64,7 +66,7 @@ export function poseAgent(P, a, t, o = {}) {
     P.armR.rotation.x = -1.45 + l.armR * 0.2 + 0.12 * Math.sin(t * 2.3 * fl + seed); P.armL.rotation.x = -1.45 + l.armL * 0.2 + 0.12 * Math.sin(t * 2.1 * fl + seed + 1);
     roll += Math.sin(s.walked * 1.3 + seed) * 0.09 * (0.4 + mv) + 0.03 * Math.sin(t * 1.4 + seed);
     hz = 0.18 * Math.sin(t * 0.9 + seed); lean += 0.12;
-    if (sw !== null) { const k = Math.sin(Math.sqrt(sw) * Math.PI); lean += 0.4 * k; P.armR.rotation.x = -1.45 - 0.7 * k; P.armL.rotation.x = -1.45 - 0.7 * k; }   // 往前一扑
+    if (sp0) { const k = sw; lean += 0.4 * k - 0.15 * pull; P.armR.rotation.x = -1.45 - 0.7 * k + 0.4 * pull; P.armL.rotation.x = -1.45 - 0.7 * k + 0.4 * pull; }   // 先往后缩一下，再往前一扑
     if (kind === 'minion') y += Math.abs(Math.sin(t * 9 + seed)) * 0.28 * mv;                 // 小妖：一蹦一蹦
   }
   if (kind === 'skeleton') {
@@ -93,13 +95,16 @@ export function poseAgent(P, a, t, o = {}) {
     } else { P.armR.rotation.z = 0.05; P.armL.rotation.z = -0.05; }
     if (o.raise) { const k = o.raise; P.armR.rotation.x = lerp(P.armR.rotation.x, -2.9, k); }
   }
-  if (sw !== null && kind !== 'zombie' && kind !== 'minion' && kind !== 'boss') { const k = Math.sin(Math.sqrt(sw) * Math.PI); P.armR.rotation.x = -1.6 * k - 0.2; P.armR.rotation.y = -0.4 * k; }
+  if (sp0 && kind !== 'zombie' && kind !== 'minion' && kind !== 'boss') { const k = sw; P.armR.rotation.x = -1.6 * k - 0.2 * (k + pull) - 0.9 * pull; P.armR.rotation.y = -0.4 * k + 0.2 * pull; }   // 举剑蓄力 → 劈下来
   // 挨打：往后一仰
-  for (const kk of a.kicks) if (t >= kk.t && t < kk.t + 0.45) { const u = (t - kk.t) / 0.45; lean -= 0.4 * (1 - u) * (1 - u); hx += 0.2 * (1 - u); }
+  // 挨打：0.05 秒内往后仰过去（不是瞬间），再用 0.5 秒缓缓回来；身体压扁一点再弹回（受击形变）
+  let squash = 0;
+  for (const kk of a.kicks) if (t >= kk.t && t < kk.t + 0.55) { const u = t - kk.t, e = u < 0.05 ? EZ.smoother(u / 0.05) : 1 - EZ.smoother((u - 0.05) / 0.5); lean -= 0.4 * e; hx += 0.2 * e; squash = Math.max(squash, e); }
   if (o.cheer) { const c = o.cheer, ph = t * 7 + seed * 2; P.armR.rotation.set(0, 0, 2.6 * c + 0.25 * Math.sin(ph)); P.armL.rotation.set(0, 0, -2.6 * c - 0.25 * Math.sin(ph + 1)); y += Math.abs(Math.sin(ph * 0.5)) * 0.35 * c; hx -= 0.25 * c; }
   P.group.position.y = y;
   P.head.rotation.set(hx, hy, hz);
   P.body.position.y = 0; P.body.rotation.set(lean, 0, roll);
+  if (kind !== 'boss') P.body.scale.set(1 + 0.05 * squash, 1 - 0.08 * squash, 1 + 0.05 * squash);
   const hurt = a.kicks.some(k => t >= k.t && t < k.t + 0.5) || t >= dead;
   P.material.color.set(hurt ? '#ff6060' : (P.base || '#ffffff'));
   if (P.cape) P.cape.rotation.x = 0.15 + 0.12 * Math.sin(t * 3.1) + Math.min(0.5, sp * 0.12) + Math.max(0, -lean) * 0.8;
@@ -262,7 +267,7 @@ export function playFrame(S, G, t, o = {}) {
   st.focus.set(cut ? cut.tgt[0] : me.x, cut ? cut.tgt[1] - 2 : me.y, cut ? cut.tgt[2] : me.z); st.placeSun();
   if (!S.hand) { S.hand = makeHand(o.items || {}); st.camera.add(S.hand.group); }
   S.hand.group.visible = !cut;
-  S.hand.update(me, swingAt(G.me, t), heldAt(G.me, t), bv);
+  S.hand.update(me, swingAtPose(G.me.swings, t), heldAt(G.me, t), bv);
   S.fx.update(t);
   const shake = combatFX(S, G).update(t) + (o.shake ? o.shake(t) : 0);
   S.glow.update(t);

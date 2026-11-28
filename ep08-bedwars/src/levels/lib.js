@@ -54,7 +54,7 @@ export function kit(G, A) {
     const m = G[mob];
     m.chase(t0 - (o.lead ?? 1.4), me, { dist: o.dist ?? 1.6, strafe: 0.15, gait: o.mobGait || 'walk' });
     me.look(t0 - 0.6, { at: m, w: 5, vmax: 2.6 });
-    me.chase(t0, m, { dist: o.myDist ?? 2.2, strafe: o.strafe ?? 0.35, gait: 'walk', hold: o.hold });
+    me.chase(t0, m, { dist: o.myDist ?? 2.2, strafe: o.strafe ?? 0.12, gait: 'walk', hold: o.hold });   // EP08：横移幅度 0.35 → 0.12（镜头不再左右晃）
     dts.forEach((dt, i) => { const t = t0 + dt; me.swing(t - 0.05, 'attack'); m.hurtBy(t, me, { power: o.power ?? 6.5, up: o.up ?? 5.5 }); hits.push([t, 'me', mob, o.dmg ? o.dmg[i] : 7]); });
     back.forEach(dt => { const t = t0 + dt; m.swing(t - 0.05, 'attack'); me.hurtBy(t, m, { power: 3.2, up: 3.6 }); hits.push([t, mob, 'me', 2]); });
     const tk = t0 + dts[dts.length - 1];

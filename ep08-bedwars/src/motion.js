@@ -12,7 +12,22 @@
 //
 // 模拟以 120 Hz 积分，从 0 秒一直算到片尾，结果缓存成数组；sample(t) 在相邻两个样本之间插值。renderAt(t) 仍是纯函数。
 
+import { bob as smoothBob, SWING, ease } from './anim.js';
+
 export const HZ = 120, DT = 1 / HZ;
+// EP08：动作重做（用户反馈 EP07"走路、攻击都不够流畅"）
+//   视线稳定器：目标角度先低通（LOOK_TAU），再用"限制角加速度"的二阶跟随（LOOK_AMAX，每个轴），不再用角速度硬截断（EP07 切换目标时角加速度尖峰 4800°/s²）
+//   相机高度平滑跟随（CAM_W）：起跳、落地、上台阶时视角不再一下子弹上去
+//   击退：带 2–3 帧起势的缓出抛物线（KB_DUR），不是一个瞬时速度
+//   连着走的两段路不停下；别人腿的摆幅二阶平滑
+const LOOK_TAU = 0.12, LOOK_AMAX = 17, CAM_W = 45, KB_DUR = 0.42, KB_RAMP = 0.06;
+// 两级级联的临界阻尼跟随（四阶）：对阶跃输入（碰撞停下、上台阶、蹲下）连加速度都是连续的——相机不会"顿"一下
+function follow2(st, target, w, dt) {
+  st.v1 += (w * w * (target - st.x1) - 2 * w * st.v1) * dt; st.x1 += st.v1 * dt;
+  st.v += (w * w * (st.x1 - st.x) - 2 * w * st.v) * dt; st.x += st.v * dt;
+  return st.x;
+}
+const F2 = x => ({ x, v: 0, x1: x, v1: 0 });
 const K_GROUND = -Math.log(0.546) / 0.05;         // 12.1 /s
 const K_AIR = -Math.log(0.91) / 0.05;             // 1.89/s：原版空中每 tick × 0.91（EP05 跑酷要用到空中转向，不再减弱）
 const CLIMB_V = 2.35;
@@ -84,6 +99,7 @@ export class Agent {
     this.bob = 0; this.walked = 0; this.limb = 0; this.limbAmt = 0; this.bodyYaw = o.yaw || 0;
     this.eye = EYE; this.sneak = false; this.armYaw = this.yaw.x; this.armPitch = this.pitch.x;
     this.lastDir = o.yaw || 0; this.frozen = o.frozen || null;
+    this.camY = this.y; this.camX = this.x; this.camZ = this.z; this.fc = { x: F2(this.x), y: F2(this.y), z: F2(this.z), eye: F2(EYE), bob: F2(0), wr: F2(0) }; this.limbAmtV = 0; this.kb = null; this.lookF = null;
     this.cur = null; this.lookCur = null; this.inputX = 0; this.inputZ = 0; this.gait = 'stop'; this.wantJump = false;
   }
   // ---- 脚本
@@ -97,7 +113,7 @@ export class Agent {
   // look(t, spec)：从 t 起视线这么走。spec: { path: pitch }（看着前进方向）| { at: [x,y,z] 或 agent } | { yaw, pitch }
   //   w：转头快慢（自然频率，默认 9），vmax：最快角速度（默认 3.4 弧度/秒 ≈ 195°/秒）
   look(t, spec) { this.looks.push({ t, w: 9, zeta: 0.82, vmax: 2.9, ...spec }); this.looks.sort((a, b) => a.t - b.t); return this; }
-  swing(t, kind = 'attack') { this.swings.push({ t, kind }); this.swings.sort((a, b) => a.t - b.t); return this; }
+  swing(t, kind = 'attack') { this.swings.push({ t, kind, pre: kind === 'attack' ? SWING.pre * SWING.dur : 0, post: kind === 'attack' ? SWING.follow * SWING.dur : 0 }); this.swings.sort((a, b) => a.t - b.t); return this; }
   hold(t, item) { this.items.push({ t, item }); this.items.sort((a, b) => a.t - b.t); return this; }
   // 被打中：t 时刻从 from（另一个玩家）的方向被击退（原版：水平约 0.4 格/tick，向上 0.36 格/tick 的一个小跳）
   hurtBy(t, from, o = {}) { this.kicks.push({ t, from, power: o.power ?? 7.2, up: o.up ?? 6.4 }); this.kicks.sort((a, b) => a.t - b.t); return this; }
@@ -118,11 +134,11 @@ export class Agent {
   // ---- 模拟
   begin(n) {
     const F = () => new Float32Array(n);
-    this.rec = { x: F(), y: F(), z: F(), yaw: F(), pitch: F(), bob: F(), walked: F(), limb: F(), limbAmt: F(), body: F(), eye: F(), armYaw: F(), armPitch: F(), vx: F(), vz: F(), ground: F() };
+    this.rec = { camY: F(), camX: F(), camZ: F(), x: F(), y: F(), z: F(), yaw: F(), pitch: F(), bob: F(), walked: F(), limb: F(), limbAmt: F(), body: F(), eye: F(), armYaw: F(), armPitch: F(), vx: F(), vz: F(), ground: F() };
   }
   record(i) {
     const r = this.rec;
-    r.x[i] = this.x; r.y[i] = this.y; r.z[i] = this.z; r.yaw[i] = this.yaw.x; r.pitch[i] = this.pitch.x;
+    r.camY[i] = this.camY; r.camX[i] = this.camX; r.camZ[i] = this.camZ; r.x[i] = this.x; r.y[i] = this.y; r.z[i] = this.z; r.yaw[i] = this.yaw.x; r.pitch[i] = this.pitch.x;
     r.bob[i] = this.bob; r.walked[i] = this.walked; r.limb[i] = this.limb; r.limbAmt[i] = this.limbAmt; r.body[i] = this.bodyYaw;
     r.eye[i] = this.eye; r.armYaw[i] = this.armYaw; r.armPitch[i] = this.armPitch; r.vx[i] = this.vx; r.vz[i] = this.vz; r.ground[i] = this.ground ? 1 : 0;
   }
@@ -210,10 +226,17 @@ export class Agent {
       k.sp = sp;
       const left = P.len - sp, stopD = SPEED[k.gait] / K_GROUND + 0.05;   // 松开 W 以后还会滑这么远
       const [ex, ez] = P.at(P.len);
-      if (left < stopD && Math.hypot(ex - this.x, ez - this.z) < stopD + 0.3) { k.done = true; this.gait = 'stop'; return; }
+      const nxg = this.tasks.find(q => !q.started);
+      const chain = nxg && nxg.kind === 'goto' && nxg.t <= t + left / Math.max(1, SPEED[k.gait] || 4.3);
+      if (chain && left < 0.8) { k.done = true; k.tEnd = t; return; }     // 下一段已经排好：不松 W，直接接上
+      if (left < stopD && Math.hypot(ex - this.x, ez - this.z) < stopD + 0.3) { k.done = true; k.tEnd = t; this.gait = 'stop'; return; }
       const [tx, tz] = P.at(Math.min(P.len, sp + 1.4));
       const d = Math.hypot(tx - this.x, tz - this.z) || 1;
-      this.inputX = (tx - this.x) / d; this.inputZ = (tz - this.z) / d;
+      // 前面要拐弯：按拐的角度提前收一点油门（不是硬刹车）
+      const [ax, az] = P.at(Math.min(P.len, sp + 0.4)), [bx, bz] = P.at(Math.min(P.len, sp + 2.6));
+      const h1 = Math.atan2(tx - ax, tz - az), h2 = Math.atan2(bx - tx, bz - tz);
+      const turn = Math.abs(wrap(h2 - h1)), throttle = 1 - 0.35 * Math.min(1, turn / 1.4);
+      this.inputX = (tx - this.x) / d * throttle; this.inputZ = (tz - this.z) / d * throttle;
       this.gaze = P.at(Math.min(P.len + 2, sp + 3.5), true);
       this.sneak = k.gait === 'sneak';
       // 跑酷的起跳：脚下马上就要踩空（再走一小步就没有方块托着）时跳——跟真人卡着边缘起跳一样
@@ -286,7 +309,9 @@ export class Agent {
     // 被打中的那一刻：击退（方向从打人的那个人指向自己）
     for (const kk of this.kicks) if (kk.t > this.prevT && kk.t <= t) {
       const fx = this.x - kk.from.x, fz = this.z - kk.from.z, d = Math.hypot(fx, fz) || 1;
-      this.vx = this.vx * 0.5 + fx / d * kk.power; this.vz = this.vz * 0.5 + fz / d * kk.power; this.vy = kk.up; this.ground = false;
+      // 原版：一下子给一个速度（power 格/秒、往上 up）。这里换成同样的位移、同样的高度，但走一条带起势的缓出抛物线
+      this.kb = { t0: t, ux: fx / d, uz: fz / d, dist: kk.power * 0.2, h: kk.up * kk.up / (2 * G) * 0.8 };
+      this.ground = false;
     }
     this.prevT = t;
     // 水平：速度指数逼近“输入方向 × 步态速度”
@@ -302,8 +327,20 @@ export class Agent {
       if (S.solid(Math.floor(fx), by, Math.floor(fz)) && !S.solid(Math.floor(fx), by + 1, Math.floor(fz)) && !S.solid(Math.floor(fx), by + 2, Math.floor(fz))) this.wantJump = true;
     }
     if (this.wantJump && this.ground) { this.vy = JUMP_V; this.ground = false; if (this.gait === 'sprint') { const sp = Math.hypot(this.vx, this.vz) || 1; this.vx += this.vx / sp * SPRINT_KICK; this.vz += this.vz / sp * SPRINT_KICK; } }
+    // 击退中：水平、竖直速度都按击退曲线给（位移 = 曲线的导数），碰撞照常
+    if (this.kb) {
+      const u = (t - this.kb.t0) / KB_DUR;
+      if (u >= 1) { this.kb = null; }
+      else {
+        const ramp = ease.smoother(u / (KB_RAMP / KB_DUR));
+        const vd = this.kb.dist * 2 * (1 - u) / KB_DUR * ramp;        // d(u) = 1 − (1 − u)²
+        this.vx = this.kb.ux * vd + this.vx * (1 - ramp) * 0.3; this.vz = this.kb.uz * vd + this.vz * (1 - ramp) * 0.3;
+        this.vy = this.kb.h * 4 * (1 - 2 * u) / KB_DUR * ramp;         // h(u) = 4u(1 − u)
+        if (u > 0.5) this.ground = S.grounded(this.x, this.y, this.z) && this.vy <= 0;
+      }
+    }
     // 竖直
-    if (!this.ground && !this.climbing) { this.vy += (-G - DRAG * this.vy) * DT; }
+    if (!this.ground && !this.climbing && !this.kb) { this.vy += (-G - DRAG * this.vy) * DT; }
     // 分轴移动 + 碰撞；潜行时不往没有方块托着的地方走（原版的“蹲着不掉下去”）
     const pushX = this.inputX, pushZ = this.inputZ;
     let bumped = false;
@@ -330,13 +367,16 @@ export class Agent {
     const hs = Math.hypot(this.vx, this.vz);
     const perTick = hs * 0.05;
     const bobT = this.ground ? Math.min(0.1, perTick) : 0;
-    this.bob += (bobT - this.bob) * (1 - Math.pow(0.6, DT / 0.05));
-    if (this.ground) this.walked += hs * DT * 0.6;
-    this.limbAmt += (Math.min(1, perTick * 4) - this.limbAmt) * (1 - Math.pow(0.6, DT / 0.05));
+    this.bob = follow2(this.fc.bob, bobT, 22, DT);                    // 晃动幅度也平滑跟随（起步、停下、离地时不突变）
+    this.walked += follow2(this.fc.wr, this.ground ? hs * 0.6 : 0, 16, DT) * DT;     // 步频平滑跟随：离地 / 落地时晃动的相位不会突然停住
+    { const tgt = Math.min(1, perTick * 4), w = 14; this.limbAmtV += (w * w * (tgt - this.limbAmt) - 2 * w * this.limbAmtV) * DT; this.limbAmt += this.limbAmtV * DT; }   // 二阶平滑（临界阻尼），起步停下不会一下子甩腿
     this.limb += this.limbAmt * DT / 0.05;
     // 蹲下：眼睛降低
-    this.eye += ((this.sneak ? EYE_SNEAK : EYE) - this.eye) * (1 - Math.pow(0.5, DT / 0.05));
+    this.eye = follow2(this.fc.eye, this.sneak ? EYE_SNEAK : EYE, 24, DT);   // 蹲下 / 站起是平滑的
     if (hs > 0.4) this.lastDir = Math.atan2(this.vx, -this.vz);
+    // 相机高度：临界阻尼跟随身体高度（起跳、落地、上台阶时视角是滑上去的）
+    { const far = Math.hypot(this.x - this.camX, this.y - this.camY, this.z - this.camZ) > 3; if (far) this.fc = { ...this.fc, x: F2(this.x), y: F2(this.y), z: F2(this.z) };   // 传送：直接跟上
+      this.camX = follow2(this.fc.x, this.x, CAM_W, DT); this.camY = follow2(this.fc.y, this.y, CAM_W, DT); this.camZ = follow2(this.fc.z, this.z, CAM_W, DT); }
     this.lookStep(t);
     // 身体：走动时朝移动方向转；站着时头转过 50° 身体才跟上（每 tick 追 30%）
     const head = this.yaw.x;
@@ -366,11 +406,25 @@ export class Agent {
       const p = typeof L.at === 'function' ? L.at(t) : L.at.rec ? [L.at.x, L.at.y + 1.5, L.at.z] : L.at;
       ty = yawTo(ex, ez, p[0], p[2]) + (L.yawOff || 0); tp = pitchTo(ex, ey, ez, p[0], p[1], p[2]);
     } else { if (L.yaw !== undefined) ty = L.yaw; if (L.pitch !== undefined) tp = L.pitch; }
-    // 目标角度展开到当前角度附近（走最短的那一圈）
+    // 稳定器：目标角度先低通（像人眼追一个会动的东西，不会跟着每一下抖），再做限制角加速度的二阶跟随
     ty = this.yaw.x + wrap(ty - this.yaw.x);
-    spring(this.yaw, ty, L.w, L.zeta, L.vmax, DT);
-    spring(this.pitch, Math.max(-1.55, Math.min(1.55, tp)), L.w, L.zeta, L.vmax, DT);
+    tp = Math.max(-1.55, Math.min(1.55, tp));
+    if (L.stab === false) { spring(this.yaw, ty, L.w, L.zeta, L.vmax, DT); spring(this.pitch, tp, L.w, L.zeta, L.vmax, DT); return; }
+    if (!this.lookF || this.lookF.L !== L) this.lookF = { L, y: this.lookF ? this.yaw.x + wrap(this.lookF.y - this.yaw.x) : this.yaw.x, p: this.lookF ? this.lookF.p : this.pitch.x };
+    const k = 1 - Math.exp(-DT / (L.tau ?? LOOK_TAU));
+    this.lookF.y += wrap(ty - this.lookF.y) * k; this.lookF.p += (tp - this.lookF.p) * k;
+    const amax = L.amax ?? LOOK_AMAX;
+    stab(this.yaw, this.yaw.x + wrap(this.lookF.y - this.yaw.x), L.w, L.zeta, L.vmax, amax, DT);
+    stab(this.pitch, this.lookF.p, L.w, L.zeta, L.vmax, amax, DT);
   }
+}
+
+// 二阶跟随，角加速度有上限（再加一个软的角速度上限）：转头从慢到快、再从快到慢，没有一下子拽过去的感觉
+function stab(s, target, w, zeta, vmax, amax, dt) {
+  let a = w * w * (target - s.x) - 2 * zeta * w * s.v;
+  if (Math.abs(s.v) > vmax && Math.sign(a) === Math.sign(s.v)) a = 0;
+  if (Math.abs(a) > amax) a = Math.sign(a) * amax;
+  s.v += a * dt; s.x += s.v * dt;
 }
 
 // 折线：按弧长取点、把一个点投影到折线上（只往前找，不会倒回去）
@@ -413,22 +467,19 @@ class Poly {
 export function sample(a, t) {
   const r = a.rec, n = r.x.length, f = Math.max(0, Math.min(n - 1.001, t * HZ)), i = Math.floor(f), u = f - i;
   const L = k => r[k][i] + (r[k][i + 1] - r[k][i]) * u;
-  return { x: L('x'), y: L('y'), z: L('z'), yaw: L('yaw'), pitch: L('pitch'), bob: L('bob'), walked: L('walked'), limb: L('limb'), limbAmt: L('limbAmt'),
+  return { camY: L('camY'), camX: L('camX'), camZ: L('camZ'), x: L('x'), y: L('y'), z: L('z'), yaw: L('yaw'), pitch: L('pitch'), bob: L('bob'), walked: L('walked'), limb: L('limb'), limbAmt: L('limbAmt'),
     body: L('body'), eye: L('eye'), armYaw: L('armYaw'), armPitch: L('armPitch'), vx: L('vx'), vz: L('vz'), ground: L('ground') };
 }
 
 // 原版的视角晃动：返回相机在自身坐标系里的平移和附加的侧倾、俯仰（弧度）
-export function bobView(s) {
-  const f1 = -s.walked * Math.PI, b = s.bob;
-  return { x: Math.sin(f1) * b * 0.5, y: -Math.abs(Math.cos(f1) * b), roll: Math.sin(f1) * b * 3 * Math.PI / 180, pitch: Math.abs(Math.cos(f1 - 0.2) * b) * 5 * Math.PI / 180 };
-}
+export function bobView(s) { return smoothBob(s.walked, s.bob); }      // EP08：无尖角的晃动（src/anim.js）
 
 // 把第一人称相机摆好：眼睛位置 + 晃动；yaw 0 朝北（−z）
 export function placeCamera(cam, s, extra = {}) {
   const bv = bobView(s);
   cam.rotation.order = 'YXZ';
   cam.rotation.set(s.pitch - bv.pitch + (extra.pitch || 0), -s.yaw + (extra.yaw || 0), -bv.roll + (extra.roll || 0));
-  cam.position.set(s.x, s.y + s.eye, s.z);
+  cam.position.set(s.camX ?? s.x, (s.camY ?? s.y) + s.eye, s.camZ ?? s.z);
   cam.updateMatrixWorld();
   // 晃动的平移在相机自己的坐标系里
   cam.translateX(bv.x); cam.translateY(bv.y);
