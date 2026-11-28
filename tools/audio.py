@@ -1046,8 +1046,9 @@ def main():
 
     music = bgm(tl, n)
     rms = lambda x: np.sqrt(np.mean(x[np.abs(x) > 1e-4] ** 2)) if np.any(np.abs(x) > 1e-4) else 1.0
-    music *= 0.11 / (rms(music) + 1e-9)                          # 芯片风 BGM 约 -19 dBFS RMS
     script = json.load(open(os.path.join(epdir, 'script.json'), encoding='utf-8'))
+    # EP08：music_gain 管整条配乐（以前只乘在 cheer 那层上，底下这层芯片 BGM 不受控——用户反馈“氛围音乐声音太大”）
+    music *= 0.11 * script.get('music_gain', 1.0) / (rms(music) + 1e-9)   # 芯片风 BGM 约 -19 dBFS RMS（× music_gain）
     style = script.get('music', 'cine')
     if style == 'cheer':
         cheer = cheer_score(tl, cues, n, calm=script.get('music_calm', False))
@@ -1087,6 +1088,11 @@ def main():
         add(fx, c['t'], cache[key], 0.55, pan=float(RNG.uniform(-0.25, 0.25)))
     fx = reverb(fx, rt=1.6, wet=0.18, seed=5)
 
+    # 检查：说话的时候音乐比人声低多少（EP08 起要求 ≥ 16 dB）
+    sp = se > 0.5
+    if sp.any():
+        vr = np.sqrt(np.mean((voice[sp] * 0.95) ** 2)); mr = np.sqrt(np.mean(music[:, sp] ** 2))
+        print(f'music under voice: {20 * np.log10(vr / (mr + 1e-12)):.1f} dB (while speaking)')
     mix = music + fx + np.stack([voice, voice]) * 0.95
     mix = np.tanh(mix * 1.1) / np.tanh(1.1)                       # 软限幅
     mix *= 0.95 / np.abs(mix).max()
