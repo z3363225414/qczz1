@@ -34,7 +34,8 @@ export function makeHand(extra = {}) {
         if (cur && items[cur]) hand.remove(items[cur]);
         cur = held.item;
         const m = cur && items[cur];
-        if (m) { m.position.set(0.0, -0.02, -0.12); m.rotation.set(-Math.PI / 2 - 0.35, Math.PI / 2 - 0.15, 0.25); hand.add(m); }
+        // EP08：剑身平面朝镜头（EP07 是刃朝镜头，看着像一根棍）
+        if (m) { m.position.set(0.0, -0.02, -0.12); m.rotation.set(...(extra.rot && extra.rot[cur] || [-Math.PI / 2 - 0.35, 0.15, 0.25])); hand.add(m); }
       }
       sway.rotation.set((s.pitch - s.armPitch) * 0.16, -(s.yaw - s.armYaw) * 0.16, 0);
       sway.position.set(bv.x * 0.6, bv.y * 0.6, 0);
@@ -279,7 +280,7 @@ export function playFrame(S, G, t, o = {}) {
 export function hud(g, t, G, st, o = {}) {
   HUD.crosshair(g, 0.9);
   const held = heldAt(G.me, t).item;
-  HUD.hotbar(g, [held ? { icon: `sprite:sword:${held}` } : null, ...(o.slots || [{ icon: 'sprite:apple:apple', n: 5 }])], 0, { hearts: G.hpAt('me', t) / 2, xp: clamp(o.xp ?? ((t / TL.duration) * 3.3) % 1), level: o.level ?? 1 });
+  HUD.hotbar(g, [held ? { icon: held.startsWith('sword') ? `sprite:sword:${held}` : `tile:${held}` } : null, ...(o.slots || [{ icon: 'sprite:apple:apple', n: 5 }])], 0, { hearts: G.hpAt('me', t) / 2, xp: clamp(o.xp ?? ((t / TL.duration) * 3.3) % 1), level: o.level ?? 1 });
   for (const m of G.mobs) {
     if (m.boss) continue;
     const a = G[m.id]; if (t >= a.deadAt + 0.6 || (m.from !== undefined && t < m.from + 0.4)) continue;
@@ -325,4 +326,24 @@ export function areaTitle(g, t, t0, t1, big, small, o = {}) {
   O.txt(g, big, W / 2, y + 22, { size: o.size || 78, family: O.FONT.serif, weight: 900, color: '#fff6dc', spacing: 8, align: 'center', shadowBlur: 24, shadowColor: o.shadow || 'rgba(255,190,60,0.5)' });
   const wv = 560 * E.outCubic(prog(t, t0 + 0.2, 0.9)); g.fillStyle = o.color || '#c9a227'; g.fillRect(W / 2 - wv / 2, y + 44, wv, 3);
   g.restore();
+}
+
+// =================================================================== EP08：搭路 / 垫高放下的方块（模拟里的 place 事件）
+// 每一块在放下的时刻出现，0.08 秒里从 0.6 倍弹到 1 倍（"咔哒"一下接上），破坏的方块（break 事件）在那一刻消失
+import { blockMesh } from '../voxel.js';
+export function placedBlocks(S, G, t) {
+  if (!S.placed) {
+    S.placed = G.sim.events.filter(e => e.kind === 'place').map(e => { const m = blockMesh(e.block || 'wool_blue', 1); m.position.set(e.x + 0.5, e.y + 0.5, e.z + 0.5); m.castShadow = m.receiveShadow = true; S.st.add(m);
+      const br = G.sim.events.find(b => b.kind === 'break' && b.x === e.x && b.y === e.y && b.z === e.z && b.t > e.t); return { m, t: e.t, end: br ? br.t : Infinity }; });
+  }
+  for (const b of S.placed) { const u = (t - b.t) / 0.08; b.m.visible = u >= 0 && t < b.end; if (b.m.visible) b.m.scale.setScalar(0.6 + 0.4 * EZ.outCubic(Math.min(1, u)) + 0.06 * Math.sin(Math.min(1, u) * Math.PI)); }
+}
+
+// 这一帧要不要动态模糊：快速转头（> 90°/秒）、挥剑、冲刺 → 4 个子帧
+export function blurSamples(G, t) {
+  const a = sample(G.me, t - 1 / 240), b = sample(G.me, t + 1 / 240);
+  let dy = b.yaw - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+  const turn = Math.hypot(dy, b.pitch - a.pitch) * 120 * 180 / Math.PI;
+  const sw = swingAtPose(G.me.swings, t), sp = Math.hypot(a.vx, a.vz);
+  return turn > 90 || (sw && sw.arc > 0.05 && sw.arc < 0.98) || sp > 5 ? 4 : 1;
 }

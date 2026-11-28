@@ -3,7 +3,7 @@
 import { makeMap, build as buildLevel } from './lib.js';
 
 export const SCENE = 'reel';
-export const DURATION = 16;
+export const DURATION = 19;
 const M = makeMap();
 export const CELLS = M.CELLS;
 const { box, clear } = M;
@@ -13,8 +13,8 @@ clear(-14, 14, -1, 0, -27, -31); box(-14, 14, -1, 0, -32, -40, (x, y) => (y === 
 export const START = [0.5, 1, 10.5];
 export const START_YAW = 0;
 export const MOBS = [
-  { id: 'e1', kind: 'zombie', name: '红队 · Ash', pos: [-5.5, 1, -14.5], hp: 20 },
-  { id: 'e2', kind: 'zombie', name: '红队 · Bramble', pos: [6.5, 1, -17.5], hp: 20 },
+  { id: 'e1', kind: 'player', name: '红队 · Ash', pos: [-5.5, 1, -14.5], hp: 20 },
+  { id: 'e2', kind: 'player', name: '红队 · Bramble', pos: [6.5, 1, -17.5], hp: 20 },
 ];
 export const ALLIES = [];
 
@@ -35,8 +35,8 @@ export function plan(G, A, K) {
   G.e2.swing(f1 + 0.35, 'attack'); me.hurtBy(f1 + 0.4, G.e2, { power: 3.2, up: 3.6 }); K.hits.push([f1 + 0.4, 'e2', 'me', 2]);
   const f2 = fight('e2', f1 + 1.2, [0, 0.5, 1.0], [], { lead: 0.2 });
   // 走到缺口边，转身搭 5 格路过去
-  walk(f2 + 0.6, [[0.5, -25.5]], { pitch: -0.1 });
-  me.bridge(f2 + 0.6, [0, -1], 6, { hold: 'wool_blue', block: 'wool_blue' });
+  walk(f2 + 0.4, [[0.5, -25.5]], { pitch: -0.1, gait: 'sprint' });
+  me.bridge(f2 + 0.4, [0, -1], 6, { hold: 'wool_blue', block: 'wool_blue' });
   G.marks.clear = DURATION - 0.5;
 }
 

@@ -20,7 +20,7 @@ export const HZ = 120, DT = 1 / HZ;
 //   相机高度平滑跟随（CAM_W）：起跳、落地、上台阶时视角不再一下子弹上去
 //   击退：带 2–3 帧起势的缓出抛物线（KB_DUR），不是一个瞬时速度
 //   连着走的两段路不停下；别人腿的摆幅二阶平滑
-const LOOK_TAU = 0.12, LOOK_AMAX = 17, CAM_W = 45, KB_DUR = 0.42, KB_RAMP = 0.06;
+const LOOK_TAU = 0.12, LOOK_AMAX = 23, CAM_W = 45, KB_DUR = 0.42, KB_RAMP = 0.06;
 // 两级级联的临界阻尼跟随（四阶）：对阶跃输入（碰撞停下、上台阶、蹲下）连加速度都是连续的——相机不会"顿"一下
 function follow2(st, target, w, dt) {
   st.v1 += (w * w * (target - st.x1) - 2 * w * st.v1) * dt; st.x1 += st.v1 * dt;
@@ -159,7 +159,7 @@ export class Agent {
       if (nx) {
         nx.started = true; this.cur = nx; nx.t0 = t;
         // 任务自带的视线：开始做这件事的那一刻才转头（不会提前转身、倒着跑）
-        const auto = nx.kind === 'bridge' ? { yaw: Math.atan2(-nx.dir[0], nx.dir[1]), pitch: -1.36, w: 5, vmax: 2.2 } : nx.kind === 'pillar' ? { pitch: -1.5, w: 8 } : null;
+        const auto = nx.kind === 'bridge' ? { yaw: Math.atan2(-nx.dir[0], nx.dir[1]), pitch: -1.36, w: 7, vmax: 3.0, amax: 24, tau: 0.06 } : nx.kind === 'pillar' ? { pitch: -1.5, w: 8 } : null;
         const lk = nx.look === undefined ? auto : nx.look;
         if (lk) { this.look(t, lk); nx.lookSpec = lk; }
         // 任务自带的“切换物品”：开始做这件事时换到手上（例如搭路前换木板）
@@ -413,18 +413,18 @@ export class Agent {
     if (!this.lookF || this.lookF.L !== L) this.lookF = { L, y: this.lookF ? this.yaw.x + wrap(this.lookF.y - this.yaw.x) : this.yaw.x, p: this.lookF ? this.lookF.p : this.pitch.x };
     const k = 1 - Math.exp(-DT / (L.tau ?? LOOK_TAU));
     this.lookF.y += wrap(ty - this.lookF.y) * k; this.lookF.p += (tp - this.lookF.p) * k;
-    const amax = L.amax ?? LOOK_AMAX;
-    stab(this.yaw, this.yaw.x + wrap(this.lookF.y - this.yaw.x), L.w, L.zeta, L.vmax, amax, DT);
-    stab(this.pitch, this.lookF.p, L.w, L.zeta, L.vmax, amax, DT);
+    stab2(this.yaw, this.pitch, this.yaw.x + wrap(this.lookF.y - this.yaw.x), this.lookF.p, L.w, L.zeta, Math.min(L.vmax, 3.1), L.amax ?? LOOK_AMAX, DT);
   }
 }
 
-// 二阶跟随，角加速度有上限（再加一个软的角速度上限）：转头从慢到快、再从快到慢，没有一下子拽过去的感觉
-function stab(s, target, w, zeta, vmax, amax, dt) {
-  let a = w * w * (target - s.x) - 2 * zeta * w * s.v;
-  if (Math.abs(s.v) > vmax && Math.sign(a) === Math.sign(s.v)) a = 0;
-  if (Math.abs(a) > amax) a = Math.sign(a) * amax;
-  s.v += a * dt; s.x += s.v * dt;
+// 二阶跟随，偏航和俯仰当成一个向量：角加速度的大小有上限（amax），角速度的大小有软上限（vmax，超过就不再加速）。
+// 转头从慢到快、再从快到慢；斜着转（又转身又低头）时合起来也不超（EP08 第一版按轴分别限，斜转时超了 35%）
+function stab2(Y, P, ty, tp, w, zeta, vmax, amax, dt) {
+  let ay = w * w * (ty - Y.x) - 2 * zeta * w * Y.v, ap = w * w * (tp - P.x) - 2 * zeta * w * P.v;
+  const v = Math.hypot(Y.v, P.v);
+  if (v > vmax) { const dot = (ay * Y.v + ap * P.v) / v; if (dot > 0) { ay -= dot * Y.v / v; ap -= dot * P.v / v; } }   // 去掉沿速度方向的加速分量
+  const a = Math.hypot(ay, ap); if (a > amax) { ay *= amax / a; ap *= amax / a; }
+  Y.v += ay * dt; P.v += ap * dt; Y.x += Y.v * dt; P.x += P.v * dt;
 }
 
 // 折线：按弧长取点、把一个点投影到折线上（只往前找，不会倒回去）

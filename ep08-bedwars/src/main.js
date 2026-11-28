@@ -169,7 +169,25 @@ function compose(sc, s, t, whip = 0, dir = 1) {
 }
 
 export const satOf = () => lastSat;
+// EP08：自适应动态模糊——场景的 blur(t) 返回这一帧要几个子帧（快速转头、挥剑、冲刺时 4 个，否则 1 个），
+// 在 180° 快门（1/240 秒）里均匀取子帧，逐个画完再按 1/(k+1) 的透明度叠成平均。静止的帧不多花时间。
+const SHUTTER = 1 / 240;
+let accC = null;
 export function renderAt(t) {
+  const sc = t >= 0 ? SCENES[(TL.scenes.find(s => t >= s.start && t < s.end) || TL.scenes[TL.scenes.length - 1]).id] : null;
+  const n = sc && sc.blur ? Math.max(1, Math.min(8, sc.blur(t) | 0)) : 1;
+  if (n === 1) return renderOne(t);
+  accC = accC || canvas2(W, H);
+  const a = accC.getContext('2d');
+  for (let k = 0; k < n; k++) {
+    renderOne(t + (k / (n - 1) - 0.5) * SHUTTER);
+    a.globalAlpha = 1 / (k + 1); a.drawImage(cv, 0, 0);
+  }
+  a.globalAlpha = 1;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+  g.drawImage(accC, 0, 0);
+}
+function renderOne(t) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
