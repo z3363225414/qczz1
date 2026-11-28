@@ -1,17 +1,17 @@
-!ep08-bedwars/data/tts/
-# EP02 起（EP06 沿用）每句旁白（FLAC）随仓库提交，见 tools/tts.py
-# 分段渲染的中间结果（tools/render_parts.sh；COMMIT=1 时才强制提交，用来备份没渲完的长片）
-*/data/*.wav
-*/data/tts/
+models
+__pycache__/
+.superpowers/
 */out/frames/
-*/out/parts/
-*/out/qa*.jpg
 */out/sheet/
 */out/stills/
-.superpowers/
-EP08-预览-*.mp4
-__pycache__/
-ep08-bedwars-preview-*.mp4
+*/out/qa*.jpg
+*/data/*.wav
+# 每句旁白（FLAC）随仓库提交（EP02 起），见 tools/tts.py
+*/data/tts/
+!ep08-bedwars/data/tts/
 ep08-bedwars/data/tts/*.wav
+# 分段渲染的中间结果（tools/render_parts.sh；COMMIT=1 时才强制提交）
+*/out/parts/
+ep08-bedwars-preview-*.mp4
+EP08-预览-*.mp4
 ep08-bedwars/out/preview-*.mp4
-models
