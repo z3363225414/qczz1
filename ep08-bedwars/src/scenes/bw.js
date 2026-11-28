@@ -106,7 +106,7 @@ function world() {
       const it = makeItem('gem', 'gem_' + type, 0.4); it.group.position.set(p[0], p[1], p[2]); S.st.add(it.group); S.gens.push(it);
     }
     // 我自己的模型（回放、旁观、胜利时第三人称用）
-    S.meModel = makePlayer({ skin: { shirt: '#3c6fd1', seed: 2 } }); S.meModel.hold(itemMesh('sword', 'sword_iron', 0.5)); S.st.add(S.meModel); S.meModel.visible = false;
+    S.meModel = makePlayer({ skin: { shirt: '#3c6fd1', seed: 2 } }); S.meModel.hold(itemMesh('sword', 'sword_iron', 0.5)); S.st.add(S.meModel); S.meModel.group.visible = false;
     void G;
   } });
 }
@@ -124,7 +124,7 @@ function frameMatch(t, o = {}) {
   S.spin.forEach((b, i) => { b.rotation.y = ts * 1.4 + i; b.position.y = 3.4 + Math.sin(ts * 1.8 + i) * 0.12; });
   for (const n of S.npcs) { const P = n.P; if (P.update) P.update(ts); }
   const fr = playFrame(S, G, ts, { makeModel, items: once('bw:hand', HAND_ITEMS), cut: o.cut, shake: o.shake });
-  S.meModel.visible = !!o.third;
+  S.meModel.group.visible = !!o.third;
   if (o.third) poseAgent(S.meModel, G.me, ts, { kind: 'player', seed: 5 });
   return fr;
 }
@@ -349,3 +349,41 @@ export const victoryScene = { ...base, trans: 'cut', blur: () => 1,
 
 export const SCENES_BW = { lobby: lobbyScene, flyover: flyoverScene, spawn: spawnScene, shop: shopScene, upgrade: upgradeScene, mid: midScene, defend: defendScene, raid: raidScene, counter: counterScene, final: finalScene, victory: victoryScene };
 void TEAM_OF; void blockMesh;
+
+// ===================================================================== 封面（16:9、4:3）：蓝队的我举着剑，站在刚被拆开的红队床罩前
+function coverStage(pos, tgt, fov, hero) {
+  const S = world(), G = sim(), st = S.st, tb = G.marks.bedBreak + 0.6;
+  st.setPreset(SKY()); placedBlocks(S, G, tb);
+  S.beds.red.visible = false;
+  for (const it of S.gens) it.update(tb, it.group.position.x * 0.7);
+  if (!S.coverHero) { S.coverHero = makePlayer({ skin: { shirt: '#3c6fd1', seed: 2 } }); S.coverHero.hold(itemMesh('sword', 'sword_diamond', 0.7)); st.add(S.coverHero); }
+  const P = S.coverHero; P.group.position.set(...hero); P.group.rotation.y = 0.35; P.pose({ look: [0.3, 0.2] }); P.armR.rotation.set(-2.9, 0, 0.1); P.armL.rotation.set(0, 0, -0.25);
+  if (!S.coverFx) { S.coverFx = true; S.fx.add(0, [-22.5, 1.5, 0.5], { n: 60, speed: 2.2, gravity: 3, size: 0.12, colors: ['#c8423b', '#e05a4a', '#ffffff'], seed: 77, life: 99 }); }
+  S.fx.update(0.35);
+  st.camera.rotation.order = 'YXZ'; st.camera.position.set(...pos); st.camera.lookAt(...tgt); st.camera.fov = fov; st.camera.updateProjectionMatrix(); st.camera.updateMatrixWorld();
+  st.focus.set(-22, 0, 0); st.placeSun(); if (S.hand) S.hand.group.visible = false; if (S.meModel) S.meModel.group.visible = false;
+  return st;
+}
+const coverBase = { bars: () => 0, satGuard: false, glow: 0.18, tone: false, look: () => 'saturate(1.1) brightness(1.03)', bloom: () => ({ strength: 0.7, radius: 0.5, threshold: 0.78 }) };
+export const coverScene = { ...coverBase,
+  frame: () => coverStage([-12.6, 2.6, 8.2], [-19.0, 3.0, -2.4], 56, [-18.6, 1, 1.6]),
+  overlay(g) {
+    const gr = g.createLinearGradient(W, 0, W * 0.38, 0); gr.addColorStop(0, 'rgba(6,8,18,0.86)'); gr.addColorStop(0.7, 'rgba(6,8,18,0.4)'); gr.addColorStop(1, 'rgba(6,8,18,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const x = W - 110;
+    O.kicker(g, '我的世界小游戏起源 · 第八期', x, 290, 1, { align: 'right', size: 40, spacing: 8, color: O.COL.brass, family: O.FONT.serif, weight: 600 });
+    O.txt(g, '起床战争', x, 520, { size: 200, family: O.FONT.serif, weight: 900, color: O.COL.bone, spacing: 12, align: 'right', shadowBlur: 40, shadowColor: 'rgba(0,0,0,0.6)' });
+    O.txt(g, '一局打到底', x, 680, { size: 120, family: O.FONT.serif, weight: 900, color: '#ffe8a0', spacing: 10, align: 'right', shadowBlur: 30, shadowColor: 'rgba(255,180,60,0.5)' });
+    O.txt(g, '商店、升级、铺床、拆床，全讲透', x, 790, { size: 54, family: O.FONT.serif, weight: 600, color: O.COL.bone, spacing: 4, align: 'right', shadowBlur: 20, shadowColor: 'rgba(0,0,0,0.7)' });
+  },
+};
+export const cover43Scene = { ...coverBase,
+  frame: () => coverStage([-14.6, 1.6, 4.2], [-21.0, 4.2, -0.2], 58, [-18.4, 1, 1.4]),
+  overlay(g) {
+    const gr = g.createLinearGradient(0, 0, 0, H * 0.6); gr.addColorStop(0, 'rgba(6,8,18,0.86)'); gr.addColorStop(0.7, 'rgba(6,8,18,0.35)'); gr.addColorStop(1, 'rgba(6,8,18,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H * 0.6);
+    O.kicker(g, '我的世界小游戏起源 · 第八期', W / 2, 120, 1, { size: 40, spacing: 8, color: O.COL.brass, family: O.FONT.serif, weight: 600 });
+    O.txt(g, '起床战争 · 一局打到底', W / 2, 300, { size: 128, family: O.FONT.serif, weight: 900, color: O.COL.bone, spacing: 8, align: 'center', shadowBlur: 40, shadowColor: 'rgba(0,0,0,0.65)' });
+    O.txt(g, '商店、升级、铺床、拆床，全讲透', W / 2, 400, { size: 58, family: O.FONT.serif, weight: 600, color: '#ffe8a0', spacing: 4, align: 'center', shadowBlur: 24, shadowColor: 'rgba(0,0,0,0.7)' });
+  },
+};
