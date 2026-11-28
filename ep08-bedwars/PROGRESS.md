@@ -21,7 +21,7 @@
 - [ ] 6. 配音（云端会话）→ 真时间轴　**进行中**：2026-11-28 开了 5 个配音会话（标签 ep08-tts，每个 11 句，L02 / P07 各念 8 遍），各自把 data/tts 推到 main。全部到齐后主会话跑 `python3 tools/tts.py ep08-bedwars`（写真时间轴）+ encheck。会话 id：01Gwq2xFUnRfFHGE7sseApNY、01Gwq2xKeuF4iJgEdGgerAW7、01Gwq2xH6BSG8iuJThmT64fF、01Gwq2xJfnJRAyoRUDKQFsmg、01Gwq2xHaupa3wbBzd31NFy4
 - [x] 7. 地图（大厅 + 对局地图）（`src/bwmap.js` 原创地图：四座队伍岛、四座钻石岛和前台对齐（直搭 13–14 格）、中间绿宝石岛；`defenseLayers` 铺床；`src/levels/lobby.js` 大厅；`tools/test_bwmap.mjs` 15 项）
 - [x] 8. 对局编排（一整局一个模拟）（`src/levels/match.js` 一个模拟从出生跑到胜利；搭路跳剪；`build` 任务；挖方块的挥手也有蓄力收势；按估计时间轴 leveltest / smoothtest 全过——真时间轴出来后要重跑）
-- [ ] 9. 场景与 HUD
+- [ ] 9. 场景与 HUD　**初稿已提交**（`src/scenes/bw.js`：大厅、飞越、对局第一人称 + 商店 / 升级界面、计分板、资源、击杀消息、拆床回放、死亡旁观、胜利结算；还没抽帧检查——等样片渲染完、真时间轴出来后用 `render.mjs sheet` 逐场景看）
 - [ ] 10. 合成与全片复查 → `EP08: render-ready`
 - [ ] 11. 120 帧分段渲染（多会话）→ 切段 → 提交 out/
 - [ ] 12. 预览（帧混合 60 帧）、publish.md、README、删定时任务
