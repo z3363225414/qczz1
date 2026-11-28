@@ -46,4 +46,14 @@ test('gap from blue island to its diamond island is 6–14 blocks', () => {
 test('beds face the middle', () => {
   for (const T of Object.values(M.TEAMS)) { const [a, b] = T.bed; const d = Math.hypot(b[0], b[2]) - Math.hypot(a[0], a[2]); assert(d < 0, 'foot→head points to centre'); }
 });
+const { defenseLayers } = await import(path.resolve('ep08-bedwars/src/bwmap.js'));
+test('defense layers wrap the bed, inner layer touches it', () => {
+  const T = M.TEAMS.blue, L = defenseLayers(T.bed, ['end_stone', 'glass', 'planks', 'wool_blue'], solid);
+  assert.strictEqual(L.length, 4); assert.strictEqual(L[0].cells.length, 8);
+  for (const l of L) assert(l.cells.length > 0);
+  const all = L.flatMap(l => l.cells.map(c => c.join(','))); assert.strictEqual(new Set(all).size, all.length);
+  // 上面一格一定有东西托着
+  const set = new Set([...all, ...T.bed.map(c => c.join(','))]); for (const [x, y, z] of L.flatMap(l => l.cells)) if (y > 1) assert(set.has(`${x},${y - 1},${z}`));
+  console.log('   layer sizes', L.map(l => l.cells.length).join(' '));
+});
 console.log(`${n} tests passed`);

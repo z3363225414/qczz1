@@ -67,3 +67,22 @@ export function makeBedwarsMap() {
   };
   return { ...M, ...out, gap };
 }
+
+// 铺床：按离床的曼哈顿距离一层一层包（第 1 层贴着床）。只在 y ≥ 1；每层只要下面有东西托着（地面或者里面一层）
+// mats：从里到外每层的方块，例如 ['end_stone', 'glass', 'planks', 'wool_blue']；solidAt(x, y, z) = 地图本来的方块
+export function defenseLayers(bed, mats, solidAt) {
+  const out = [], taken = new Set(bed.map(c => c.join(',')));
+  const dist = (x, y, z) => Math.min(...bed.map(([bx, by, bz]) => Math.abs(x - bx) + Math.abs(y - by) + Math.abs(z - bz)));
+  const [cx, , cz] = bed[0], n = mats.length;
+  mats.forEach((mat, i) => {
+    const d = i + 1, cells = [];
+    for (let x = cx - n - 1; x <= cx + n + 1; x++) for (let z = cz - n - 1; z <= cz + n + 1; z++) for (let y = 1; y <= 1 + n; y++) {
+      if (dist(x, y, z) !== d || solidAt(x, y, z)) continue;
+      const below = y === 1 ? solidAt(x, 0, z) : taken.has(`${x},${y - 1},${z}`);
+      if (below) cells.push([x, y, z]);
+    }
+    cells.forEach(c => taken.add(c.join(',')));
+    out.push({ mat, cells });
+  });
+  return out;
+}
