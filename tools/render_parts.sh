@@ -28,8 +28,9 @@ save() {
   # 还没有远程仓库（origin）时只在本地提交，等加上 origin 再一起推送
   git remote get-url origin >/dev/null 2>&1 || return 0
   # 别的机器可能也在往同一个分支推（各推各的段，文件不重叠），先变基再推
-  local br; br=$(git rev-parse --abbrev-ref HEAD)
-  for d in 2 4 8 16 32; do git pull -q --rebase --autostash origin "$br" && git push -q origin HEAD && break || sleep $d; done
+  # 云端会话检出的是游离 HEAD（abbrev-ref 是 "HEAD"），这时推到 main
+  local br; br=$(git rev-parse --abbrev-ref HEAD); [ "$br" = HEAD ] && br=main
+  for d in 2 4 8 16 32; do git pull -q --rebase --autostash origin "$br" && git push -q origin "HEAD:refs/heads/$br" && break || sleep $d; done
 }
 P0=0; P1=$((N - 1))
 if [ -n "${PARTS:-}" ]; then P0=${PARTS%-*}; P1=${PARTS#*-}; fi
