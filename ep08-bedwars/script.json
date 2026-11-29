@@ -30,7 +30,9 @@
   "mid",
   "defend",
   "raid",
-  "final"
+  "counter",
+  "final",
+  "victory"
  ],
  "scenes": [
   {
