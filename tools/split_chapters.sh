@@ -42,4 +42,6 @@ for ((i = 0; i < ${#B[@]} - 1; i++)); do
   echo "  $(du -m "$out" | cut -f1) MB"
 done
 rm -rf "$TMP"
+# 换成"无缝"音轨（整条 mix 原样切开，几段直接首尾拼接也不会累积偏移）+ 每段一份自己的字幕（见 tools/chapter_audio.py；EP07 用户拼接时发现的问题）
+python3 tools/chapter_audio.py "$EP"
 echo "done"
