@@ -100,8 +100,9 @@ def main():
     for i, ch in enumerate(chapters):
         d = lag_ms(pcm(ch), 0.0, ref, B[i]); worst = max(worst, abs(d))
         print(f'  chapter {i + 1} alone: {d:+.0f} ms')
-    print(f'worst offset {worst:.0f} ms', 'OK' if worst <= 15 else 'FAIL (> 15 ms)')
-    sys.exit(0 if worst <= 15 else 1)
+    # 单独播放时最多差一个 AAC 帧（1024/48000 ≈ 21 毫秒，切在帧边界上），听不出来；拼接后的接缝应该是 0
+    print(f'worst offset {worst:.0f} ms', 'OK' if worst <= 22 else 'FAIL (> 22 ms)')
+    sys.exit(0 if worst <= 22 else 1)
 
 
 if __name__ == '__main__':
