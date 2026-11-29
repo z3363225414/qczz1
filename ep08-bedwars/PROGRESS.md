@@ -56,6 +56,6 @@ cd models && curl -fsSLO https://github.com/k2-fsa/sherpa-onnx/releases/download
 - [x] 找到原因：`main.js` 里旧的整屏虚化 `blurred()`（缩到 1/8 再放大）被 `sc.blur(t)`（EP08 里是动态模糊子帧数，总 ≥ 1）每帧触发 → 改成只认 `sc.screenBlur`（`2318f5b`）；切成 10 段（每段 18–47 秒，码率 ≥ 13.8 Mbps）（`304eadc`）→ `EP08: render-ready (v3)`（`6876c1d`）
 - [x] 16 个渲染会话开渲 31 段（02:04）；02:06 起撞额度，只推上 14 段（2 4–11 26–30）。05:22 额度恢复后给 16 个会话重新分配缺的 17 段（0 1 3 12–25，每会话 1 段，0-1 那个 2 段）
 - [x] 用户要求：分段合成总对不上 → `tools/make_join_helpers.sh`（out/ 里放 `合并成整条.bat` / `.command`）+ 手动触发的 Actions `.github/workflows/full-video.yml`（拼好发 Releases）（`a6b6726`）；本会话不能直接建 Release（403）
-- [ ] 本机收尾脚本（scratchpad/finish_v3.sh，丢了就照下面重做）：等 31/31 → `tools/render_parts.sh ep08-bedwars`（拼接 + 切 10 段 + chapter_audio）→ **自查**：段帧数和 = 37051、每段 ≤ 85 MiB、chapter_audio OK、`make_join_helpers.sh ep08-bedwars` 后用 `.command` 实拼一遍（接缝 0 ms、帧数 37051）、清晰度（成片 176 秒中间 960×540 的拉普拉斯方差 ÷ 原始渲染 `out/stills/t0176.00.png` > 0.5；旧的模糊版是 0.02）→ 提交 10 段 + srt + 合并脚本、撤掉 parts → 推送
+- [ ] 本机收尾脚本（scratchpad/finish_v3.sh，丢了就照下面重做）：等 31/31 → `tools/render_parts.sh ep08-bedwars`（拼接 + 切 10 段 + chapter_audio）→ **自查**：每个 part 的提交都在 `6876c1d`（render-ready v3）之后（防混进第二版旧段）、段帧数和 = 37051、每段 ≤ 85 MiB、chapter_audio OK、`make_join_helpers.sh ep08-bedwars` 后用 `.command` 实拼一遍（接缝 0 ms、帧数 37051）、清晰度（成片 176 秒中间 960×540 的拉普拉斯方差 ÷ 原始渲染 `out/stills/t0176.00.png` > 0.5；旧的模糊版是 0.02）→ 提交 10 段 + srt + 合并脚本、撤掉 parts → 推送
 - [ ] 60 帧预览（8 Mbps，10 段）→ 看几帧确认床 / 回放 / 结束语都在、画面清楚 → 发用户
 - [ ] README 成品表改成 10 段、publish.md 分段说明改成 10 段 + 三种拿整条的办法；归档渲染会话；删定时任务
