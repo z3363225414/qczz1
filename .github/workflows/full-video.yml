@@ -1,0 +1,33 @@
+# 手动触发：把 out/ 里的分段无损拼成一整条，连同整条字幕发到 Releases（tag = <期目录>-full），下载即用，不用自己合并。
+# 用法：GitHub 网页 → Actions → "整条成片（拼好放到 Releases）" → Run workflow。
+name: 整条成片（拼好放到 Releases）
+on:
+  workflow_dispatch:
+    inputs:
+      ep:
+        description: 期目录
+        default: ep08-bedwars
+        required: true
+permissions:
+  contents: write
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 装 ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: 拼接（-c copy，不重新编码；分段的声音是整条混音原样切开的，接缝 0 毫秒）
+        env:
+          EP: ${{ inputs.ep }}
+        run: |
+          sh "$EP/out/合并成整条.command"
+          ls -la "$EP/out/$EP-1080p120-完整.mp4"
+      - name: 发到 Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP: ${{ inputs.ep }}
+        run: |
+          tag="$EP-full"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "$EP 完整版（1080p120）" --notes "分段无损拼成的一整条和整条字幕（画面里已烧字幕，srt 给平台上传 CC 字幕用）。来自提交 $GITHUB_SHA。"
+          gh release upload "$tag" --clobber "$EP/out/$EP-1080p120-完整.mp4" "$EP/out/$EP-1080p120-完整.srt"
