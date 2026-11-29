@@ -24,8 +24,11 @@
   }
  },
  "chapters": [
+  "flyover",
   "shop",
+  "upgrade",
   "mid",
+  "defend",
   "raid",
   "final"
  ],

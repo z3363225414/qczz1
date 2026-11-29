@@ -151,7 +151,9 @@ function compose(sc, s, t, whip = 0, dir = 1) {
   const ks = sc.film === false || sc.satGuard === false ? 1 : satGuard(src, f, band);
   g.filter = `${f} saturate(${ks.toFixed(3)})`.trim();
   lastSat = ks;
-  if (sc.blur && sc.blur(t) > 0) blurred(src);
+  // EP08 修：sc.blur(t) 在 EP08 里是“动态模糊要几个子帧”（总是 ≥ 1），不能再拿来触发整屏虚化——
+  // 以前每一帧都被 blurred() 缩到 1/8 再放大（用户反馈“看起来全是波纹状的模糊”）。整屏虚化只认 sc.screenBlur。
+  if (sc.screenBlur && sc.screenBlur(t) > 0) blurred(src);
   else if (whip > 0.02) smear(src, whip, dir);
   else g.drawImage(src, 0, 0, W, H);
   g.filter = 'none';
