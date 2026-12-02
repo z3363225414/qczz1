@@ -17,6 +17,7 @@ EP07 拼到第 5 段时声音比画面晚了 0.16 秒，字幕（烧在画面里
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,41 +69,44 @@ def main():
     chapters = [os.path.join(out, f'{name}-第{i + 1}段.mp4') for i in range(len(B) - 1)]
     mix = os.path.join(ROOT, ep, 'assets', 'audio', 'mix.m4a')
     tmp = tempfile.mkdtemp()
-    if not check:
+    try:
+        if not check:
+            for i, ch in enumerate(chapters):
+                a, b = B[i], B[i + 1]
+                aud = os.path.join(tmp, f'a{i}.m4a')
+                run('ffmpeg', '-v', 'error', '-y', '-i', mix, '-ss', f'{a:.6f}', *(['-to', f'{b:.6f}'] if i < len(chapters) - 1 else []), '-c:a', 'copy', aud)
+                new = os.path.join(tmp, f'c{i}.mp4')
+                run('ffmpeg', '-v', 'error', '-y', '-i', ch, '-i', aud, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', new)
+                shutil.move(new, ch)
+                # 这一段的字幕（时间从 0 秒算起）：和这一段有重叠的句子都放进来，越界的部分截掉
+                cues = [(max(a, l['start']) - a, min(b, l['end']) - a, l['sub']) for l in t['lines'] if l['end'] > a and l['start'] < b]
+                with open(ch[:-4] + '.srt', 'w', encoding='utf-8') as f:
+                    for k, (s0, s1, txt) in enumerate(cues, 1):
+                        f.write(f'{k}\n{srt_time(s0)} --> {srt_time(s1)}\n{txt}\n\n')
+                print(f'chapter {i + 1}: {a:.3f}–{b:.3f}s, audio copied from mix, {len(cues)} subtitle cues')
+            full = os.path.join(out, 'subtitles.srt')
+            if os.path.exists(full):
+                os.replace(full, os.path.join(out, f'{name}-完整.srt'))
+                print(f'subtitles.srt → {name}-完整.srt（只配拼好的整条用）')
+        # 检查：直接首尾拼接（最常见的拼法）以后每个接缝的偏移，和每段单独的偏移
+        lst = os.path.join(tmp, 'list.txt')
+        with open(lst, 'w', encoding='utf-8') as f:
+            f.writelines(f"file '{c.replace(chr(92), '/')}'\n" for c in chapters)
+        joined = os.path.join(tmp, 'joined.mp4')
+        run('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', joined)
+        ref, j = pcm(mix), pcm(joined)
+        worst = 0
+        for a in B[1:-1] + [B[-1] - 15]:
+            d = lag_ms(j, a, ref, a); worst = max(worst, abs(d))
+            print(f'  joined, at {a:7.2f}s: {d:+.0f} ms')
         for i, ch in enumerate(chapters):
-            a, b = B[i], B[i + 1]
-            aud = os.path.join(tmp, f'a{i}.m4a')
-            run('ffmpeg', '-v', 'error', '-y', '-i', mix, '-ss', f'{a:.6f}', *(['-to', f'{b:.6f}'] if i < len(chapters) - 1 else []), '-c:a', 'copy', aud)
-            new = os.path.join(tmp, f'c{i}.mp4')
-            run('ffmpeg', '-v', 'error', '-y', '-i', ch, '-i', aud, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', new)
-            os.replace(new, ch)
-            # 这一段的字幕（时间从 0 秒算起）：和这一段有重叠的句子都放进来，越界的部分截掉
-            cues = [(max(a, l['start']) - a, min(b, l['end']) - a, l['sub']) for l in t['lines'] if l['end'] > a and l['start'] < b]
-            with open(ch[:-4] + '.srt', 'w', encoding='utf-8') as f:
-                for k, (s0, s1, txt) in enumerate(cues, 1):
-                    f.write(f'{k}\n{srt_time(s0)} --> {srt_time(s1)}\n{txt}\n\n')
-            print(f'chapter {i + 1}: {a:.3f}–{b:.3f}s, audio copied from mix, {len(cues)} subtitle cues')
-        full = os.path.join(out, 'subtitles.srt')
-        if os.path.exists(full):
-            os.replace(full, os.path.join(out, f'{name}-完整.srt'))
-            print(f'subtitles.srt → {name}-完整.srt（只配拼好的整条用）')
-    # 检查：直接首尾拼接（最常见的拼法）以后每个接缝的偏移，和每段单独的偏移
-    lst = os.path.join(tmp, 'list.txt')
-    with open(lst, 'w') as f:
-        f.writelines(f"file '{c}'\n" for c in chapters)
-    joined = os.path.join(tmp, 'joined.mp4')
-    run('ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', joined)
-    ref, j = pcm(mix), pcm(joined)
-    worst = 0
-    for a in B[1:-1] + [B[-1] - 15]:
-        d = lag_ms(j, a, ref, a); worst = max(worst, abs(d))
-        print(f'  joined, at {a:7.2f}s: {d:+.0f} ms')
-    for i, ch in enumerate(chapters):
-        d = lag_ms(pcm(ch), 0.0, ref, B[i]); worst = max(worst, abs(d))
-        print(f'  chapter {i + 1} alone: {d:+.0f} ms')
-    # 单独播放时最多差一个 AAC 帧（1024/48000 ≈ 21 毫秒，切在帧边界上），听不出来；拼接后的接缝应该是 0
-    print(f'worst offset {worst:.0f} ms', 'OK' if worst <= 22 else 'FAIL (> 22 ms)')
-    sys.exit(0 if worst <= 22 else 1)
+            d = lag_ms(pcm(ch), 0.0, ref, B[i]); worst = max(worst, abs(d))
+            print(f'  chapter {i + 1} alone: {d:+.0f} ms')
+        # 单独播放时最多差一个 AAC 帧（1024/48000 ≈ 21 毫秒，切在帧边界上），听不出来；拼接后的接缝应该是 0
+        print(f'worst offset {worst:.0f} ms', 'OK' if worst <= 22 else 'FAIL (> 22 ms)')
+        sys.exit(0 if worst <= 22 else 1)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == '__main__':
