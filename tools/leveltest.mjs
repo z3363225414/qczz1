@@ -1,10 +1,10 @@
 // EP07 关卡自检：每一关（src/levels/<id>.js）按时间轴跑一遍模拟，列出每件事实际开始的时间（晚了多少）、谁没做完、关键时间点。
 //   node tools/leveltest.mjs ep07-rpgmaps [levelId] [-v]
 // 判失败（退出码 1）：任何任务晚了 0.3 秒以上、没做完；marks.clear 没有、或者离这一关结束不到 1.0 秒（要留出回大厅的转场）。
-import fs from 'fs'; import path from 'path';
-const ep = process.argv[2] || 'ep08-bedwars';
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+const ep = process.argv[2] || 'ep09-rpgcraft';
 const only = process.argv[3] && !process.argv[3].startsWith('-') ? process.argv[3] : null;
-const { Sim, sample } = await import(path.resolve(ep, 'src/motion.js'));
+const { Sim, sample } = await import(pathToFileURL(path.resolve(ep, 'src/motion.js')).href);
 const TL = JSON.parse(fs.readFileSync(path.join(ep, 'data/timeline.json'), 'utf8'));
 const LINE = Object.fromEntries(TL.lines.map(l => [l.id, l]));
 const SCENE = Object.fromEntries(TL.scenes.map(s => [s.id, s]));
@@ -18,7 +18,7 @@ const ids = fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'lib.js' 
 if (!ids.length) { console.log('no levels'); process.exit(1); }
 let bad = 0;
 for (const id of ids) {
-  const mod = await import(path.join(dir, id + '.js'));
+  const mod = await import(pathToFileURL(path.join(dir, id + '.js')).href);
   const sc = SCENE[mod.SCENE || id];
   if (!sc) { console.log(`${id}: scene ${mod.SCENE || id} not in timeline`); bad++; continue; }
   const A = { L: i => LINE[i], w, S: i => SCENE[i], t0: sc.start, t1: sc.end };

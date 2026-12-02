@@ -2,7 +2,8 @@
 // 每队的床、资源点、商店 / 升级 NPC 位都在自家岛上；岛和岛之间不能直接走过去（必须搭路）。
 import assert from 'assert';
 import path from 'path';
-const { makeBedwarsMap, TEAMS } = await import(path.resolve('ep08-bedwars/src/bwmap.js'));
+import { pathToFileURL } from 'url';
+const { makeBedwarsMap, TEAMS } = await import(pathToFileURL(path.resolve('ep08-bedwars/src/bwmap.js')).href);
 const M = makeBedwarsMap();
 const solid = (x, y, z) => M.CELLS.has(`${x},${y},${z}`);
 const fl = v => Math.floor(v);
@@ -46,7 +47,7 @@ test('gap from blue island to its diamond island is 6–14 blocks', () => {
 test('beds face the middle', () => {
   for (const T of Object.values(M.TEAMS)) { const [a, b] = T.bed; const d = Math.hypot(b[0], b[2]) - Math.hypot(a[0], a[2]); assert(d < 0, 'foot→head points to centre'); }
 });
-const { defenseLayers } = await import(path.resolve('ep08-bedwars/src/bwmap.js'));
+const { defenseLayers } = await import(pathToFileURL(path.resolve('ep08-bedwars/src/bwmap.js')).href);
 test('defense layers wrap the bed, inner layer touches it', () => {
   const T = M.TEAMS.blue, L = defenseLayers(T.bed, ['end_stone', 'glass', 'planks', 'wool_blue'], solid);
   assert.strictEqual(L.length, 4); assert.strictEqual(L[0].cells.length, 8);

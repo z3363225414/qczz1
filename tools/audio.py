@@ -825,6 +825,217 @@ def chip_score(tl, cues, n):
     return buf
 
 
+# ---------------------------------------------------------------- 清澈钢琴 + 原声木吉他轻音乐（"music": "light"）
+# 92 BPM 舒缓清透的轻音乐：温润尼龙/民谣木吉他分解和弦 + 清澈立式/三角钢琴主旋律 + 空气感软弦乐铺底，
+# 平常舒缓放松（无鼓），仅在中岛对刀/冲家/终局高光自然加入柔和爵士鼓刷与圆润低音贝斯提振节奏。
+LBPM = 92
+L8 = 30 / LBPM                     # 八分音符 ≈ 0.326s
+LBAR = 8 * L8                      # 一小节 ≈ 2.609s
+LIGHT_CHORDS = {
+    # (bass_root, guitar_arp_4_notes, piano_voicing, pad_notes)
+    'Cmaj7': (48, [48, 55, 60, 64, 67, 71], [60, 64, 67, 71], [60, 64, 67]),
+    'Gadd9': (43, [43, 50, 55, 59, 62, 69], [59, 62, 67, 69], [59, 62, 67]),
+    'Am7':   (45, [45, 52, 57, 60, 64, 67], [57, 60, 64, 67], [57, 60, 64]),
+    'Fmaj7': (41, [41, 48, 53, 57, 60, 64], [57, 60, 64, 69], [53, 57, 60]),
+    'Em7':   (40, [40, 47, 52, 55, 59, 62], [55, 59, 62, 67], [55, 59, 64]),
+    'Gmaj7': (43, [43, 50, 55, 59, 62, 66], [59, 62, 66, 71], [55, 59, 62]),
+    'A6':    (45, [45, 52, 57, 61, 64, 66], [57, 61, 64, 66], [57, 61, 64]),
+    'Bm7':   (47, [47, 54, 57, 62, 66, 69], [59, 62, 66, 69], [59, 62, 66]),
+    'Dmaj7': (50, [50, 57, 61, 62, 66, 69], [61, 62, 66, 69], [62, 66, 69]),
+}
+LIGHT_PROGS = {
+    'calm':  ['Cmaj7', 'Gadd9', 'Am7', 'Fmaj7'],
+    'lift':  ['Gmaj7', 'A6', 'Bm7', 'Dmaj7'],
+    'outro': ['Fmaj7', 'Gadd9', 'Em7', 'Cmaj7'],
+}
+# 舒缓清澈的钢琴抒情主旋律（C 大调，8 小节一句，None 为呼吸留白）
+LIGHT_TUNE_CALM = [
+    [76, None, 79, None, 83, None, 79, 76], [74, None, None, 71, 74, None, 76, None],
+    [72, None, 76, None, 79, None, 76, 72], [74, None, 72, None, 69, None, None, None],
+    [76, None, 79, None, 84, None, 83, 79], [74, None, 76, 79, 74, None, 71, None],
+    [72, None, 74, 76, 79, None, 76, 74],   [72, None, None, 76, 79, None, None, None],
+]
+# 高燃而不失清澈的钢琴跃动旋律（D 大调，8 小节一句）
+LIGHT_TUNE_LIFT = [
+    [74, None, 78, None, 81, None, 78, 74], [76, None, 81, None, 85, None, 81, None],
+    [83, None, 81, 78, 74, None, 78, 81],   [78, None, 74, None, 73, None, 74, None],
+    [74, None, 78, 81, 86, None, 85, 81],   [81, None, 76, None, 78, 81, 85, None],
+    [83, None, 78, 74, 81, None, 78, 76],   [74, None, 78, 81, 86, None, None, None],
+]
+LIGHT_MOODS = {
+    'lobby':  dict(prog='calm',  guitar=0.85, piano_mel=0.72, piano_ch=0.55, bass=0.35, pad=0.45, brush=0.0,  kick=0.0,  shaker=0.0,  chime=0.35),
+    'bed':    dict(prog='calm',  guitar=0.90, piano_mel=0.82, piano_ch=0.55, bass=0.40, pad=0.50, brush=0.0,  kick=0.0,  shaker=0.0,  chime=0.40),
+    'shop':   dict(prog='calm',  guitar=0.95, piano_mel=0.55, piano_ch=0.45, bass=0.45, pad=0.30, brush=0.0,  kick=0.0,  shaker=0.22, chime=0.20),
+    'run':    dict(prog='calm',  guitar=1.00, piano_mel=0.85, piano_ch=0.55, bass=0.60, pad=0.32, brush=0.25, kick=0.30, shaker=0.35, chime=0.25),
+    'chain':  dict(prog='calm',  guitar=0.95, piano_mel=0.70, piano_ch=0.50, bass=0.55, pad=0.35, brush=0.20, kick=0.25, shaker=0.30, chime=0.30),
+    'duel':   dict(prog='lift',  guitar=1.00, piano_mel=0.92, piano_ch=0.62, bass=0.72, pad=0.30, brush=0.42, kick=0.48, shaker=0.45, chime=0.25),
+    'peak':   dict(prog='lift',  guitar=1.05, piano_mel=1.00, piano_ch=0.68, bass=0.78, pad=0.36, brush=0.52, kick=0.56, shaker=0.52, chime=0.42),
+    'outro':  dict(prog='outro', guitar=0.90, piano_mel=0.88, piano_ch=0.65, bass=0.45, pad=0.55, brush=0.0,  kick=0.0,  shaker=0.0,  chime=0.55),
+}
+_GTR = {}
+_PNO = {}
+
+
+def guitar_note(m, var=0):
+    """原声木吉他单弦拨奏（Karplus-Strong + 暖木箱体滤波，按音高缓存）。"""
+    k = (m, var)
+    if k not in _GTR:
+        f, n = hz(m), int(2.2 * SR)
+        N = max(2, int(round(SR / f)))
+        r = np.random.default_rng(700 + m * 13 + var * 3)
+        x = np.zeros(n)
+        # 柔和指弹起音噪声（2400 Hz 低通，温暖自然不刺耳）
+        x[:N] = lp(r.uniform(-1, 1, N), 2400, 2)
+        a = np.zeros(N + 2)
+        decay = 0.9968 if m < 64 else 0.9958
+        a[0], a[N], a[N + 1] = 1.0, -0.5 * decay, -0.5 * decay
+        y = lfilter([1.0], a, x)
+        # 柔和箱体塑形：去浑浊超低频、微柔高频
+        y = lp(hp(y, 95, 2), 3400, 2)
+        y = y / (np.abs(y).max() + 1e-9) * fade(n, 0.002, 0.35)
+        _GTR[k] = y
+    return _GTR[k]
+
+
+def soft_piano(m, dur=2.6, vel=0.6):
+    """清澈温润的轻音乐钢琴音色（基音干净、泛音通透丝滑，按音高缓存）。"""
+    key = (m, int(round(dur * 4)))
+    if key not in _PNO:
+        f0, n = hz(m), int(dur * SR)
+        t = tvec(n)
+        x = np.zeros(n)
+        for k in range(1, 9):
+            fk = k * f0 * np.sqrt(1 + 0.00025 * k * k)
+            if fk > 9500:
+                break
+            amp = 1.0 / (k ** 1.48)
+            dec = 0.75 + 0.58 * k * (f0 / 440) ** 0.45
+            x += amp * np.sin(2 * np.pi * fk * t + 0.4 * k) * np.exp(-t * dec)
+        # 轻柔毛毡琴槌瞬态
+        nh = min(n, int(0.015 * SR))
+        r = np.random.default_rng(900 + m)
+        x[:nh] += bp(r.uniform(-1, 1, nh), 600, 2400) * np.exp(-tvec(nh) * 260) * 0.08
+        _PNO[key] = x * fade(n, 0.004, 0.25) * 0.36
+    return _PNO[key] * vel
+
+
+def warm_pad(ms, dur):
+    """空气感轻音乐软铺底（纯正弦 + 三角波，绝对零锯齿躁音）。"""
+    n = int(dur * SR)
+    t = tvec(n)
+    x = np.zeros(n)
+    for idx, m in enumerate(ms):
+        f = hz(m)
+        x += 0.7 * np.sin(2 * np.pi * f * t + idx) + 0.3 * np.sin(2 * np.pi * f * 1.0025 * t)
+    return lp(x / max(1, len(ms)), 950, 2) * fade(n, 0.45, 0.75)
+
+
+def soft_kick():
+    n = int(0.24 * SR)
+    t = tvec(n)
+    f = 46 + 85 * np.exp(-t * 36)
+    return lp(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 13), 260, 2)
+
+
+def light_score(tl, cues, n):
+    """清澈钢琴 + 原声木吉他分解和弦轻音乐总谱（92 BPM，全程同一首歌的自然起伏）。"""
+    marks = sorted((c for c in cues if c['sfx'] == 'score'), key=lambda c: c['t'])
+    end = tl['duration']
+    last_voice = max(ln['end'] for ln in tl['lines'])
+    nbar = int(np.ceil(end / LBAR)) + 1
+    b_end = int(np.ceil((last_voice + 0.35) / LBAR))
+    buf = np.zeros((2, n))
+    K, BR, SH = soft_kick(), brush(), shaker()
+
+    # 指弹吉他八分音符分解和弦型：根音 → 三音 → 五音 → 七/九音 → 五音 → 三音 → 高音 → 五音
+    GTR_PAT_CALM = [0, 2, 3, 4, 2, 3, 5, 3]
+    GTR_PAT_LIFT = [0, 2, 3, 5, 4, 3, 5, 4]
+    GTR_VEL = [1.0, 0.72, 0.80, 0.88, 0.75, 0.72, 0.90, 0.76]
+
+    for b in range(min(b_end, nbar)):
+        tb = b * LBAR
+        cur = [c for c in marks if c['t'] <= tb + LBAR * 0.45]
+        mood_name = cur[-1]['name'] if cur else 'lobby'
+        P = LIGHT_MOODS.get(mood_name, LIGHT_MOODS['shop'])
+        prog = LIGHT_PROGS[P['prog']]
+        ch_name = prog[b % len(prog)]
+        root, gtr_notes, pno_chord, pad_notes = LIGHT_CHORDS[ch_name]
+
+        # 1. 原声木吉他指弹分解和弦（温暖轻透，微向左侧定位）
+        if P['guitar']:
+            pat = GTR_PAT_LIFT if P['prog'] == 'lift' else GTR_PAT_CALM
+            for pos in range(8):
+                m = gtr_notes[pat[pos] % len(gtr_notes)]
+                g = guitar_note(m, (b + pos) % 3)
+                # 微小人性化时间微差（±4ms）让指弹像真人演奏
+                jitter = (0.004 if pos % 2 else 0.0)
+                add(buf, tb + pos * L8 + jitter, g, 0.22 * P['guitar'] * GTR_VEL[pos], pan=-0.24 + 0.04 * (pos % 3))
+
+        # 2. 清澈钢琴：小节拍首轻柔柱式/滚奏和弦 + 抒情高音旋律
+        if P['piano_ch']:
+            for j, m in enumerate(pno_chord):
+                add(buf, tb + j * 0.022, soft_piano(m, LBAR * 1.15, 0.52 * P['piano_ch']), 1.0, pan=-0.08 + 0.06 * j)
+            if P['prog'] == 'lift':
+                # 战斗提振段在第 3 拍再轻点一次钢琴分解支撑
+                for j, m in enumerate(pno_chord[1:]):
+                    add(buf, tb + 4 * L8 + j * 0.018, soft_piano(m, LBAR * 0.7, 0.36 * P['piano_ch']), 1.0, pan=0.05)
+
+        if P['piano_mel']:
+            tune = LIGHT_TUNE_LIFT if P['prog'] == 'lift' else LIGHT_TUNE_CALM
+            phrase = tune[b % len(tune)]
+            for pos, m in enumerate(phrase):
+                if m is not None:
+                    # 呼吸感强弱起伏
+                    vel = (0.86 if pos in (0, 4) else 0.70) * P['piano_mel']
+                    add(buf, tb + pos * L8, soft_piano(m, 2.2, vel), 1.0, pan=0.18)
+
+        # 3. 圆润温暖低音贝斯
+        if P['bass']:
+            if P['prog'] == 'lift':
+                for pos, d_len, g_mul in ((0, 2.8, 1.0), (3, 1.4, 0.72), (4, 2.6, 0.88), (6, 1.6, 0.68)):
+                    add(buf, tb + pos * L8, bass_note(root - 12 if root > 45 else root, d_len * L8), 0.19 * P['bass'] * g_mul)
+            else:
+                add(buf, tb, bass_note(root - 12 if root > 46 else root, LBAR * 0.92), 0.17 * P['bass'])
+
+        # 4. 空气感软铺底
+        if P['pad']:
+            add(buf, tb, warm_pad(pad_notes, LBAR + 0.65), 0.14 * P['pad'])
+
+        # 5. 柔和风铃/钟琴星点点缀（偶发，极清透）
+        if P['chime'] and b % 2 == 0:
+            add(buf, tb + 6 * L8, glock(pno_chord[-1] + 12, 2.0), 0.045 * P['chime'], pan=0.32)
+
+        # 6. 柔和爵士鼓刷与轻底鼓（仅在推进/激战段落轻柔加入，绝不喧宾夺主）
+        if P['kick']:
+            for pos in (0, 4):
+                add(buf, tb + pos * L8, K, 0.28 * P['kick'])
+            if P['kick'] > 0.45 and b % 2 == 1:
+                add(buf, tb + 7 * L8, K, 0.16 * P['kick'])
+        if P['brush']:
+            for pos in (2, 6):
+                add(buf, tb + pos * L8, BR, 0.14 * P['brush'], pan=0.12)
+        if P['shaker']:
+            for s8 in range(8):
+                add(buf, tb + s8 * L8, SH, 0.042 * P['shaker'] * (1.0 if s8 % 2 == 0 else 0.55), pan=0.28)
+
+    # 尾声：清透的 Cmaj9 木吉他慢速滚奏 + 钢琴延音 + 钟琴余韵自然消散
+    tE = b_end * LBAR
+    if tE < end + 0.5:
+        for j, m in enumerate([48, 55, 60, 64, 67, 71, 74]):
+            add(buf, tE + j * 0.055, guitar_note(m, j % 3), 0.22, pan=-0.2 + 0.07 * j)
+        for j, m in enumerate([60, 64, 67, 71, 74, 79]):
+            add(buf, tE + 0.08 + j * 0.075, soft_piano(m, 3.6, 0.52), 1.0, pan=0.12)
+        add(buf, tE + 0.2, warm_pad([60, 64, 67, 71], 3.2), 0.15)
+        add(buf, tE + 0.45, glock(84, 2.8), 0.06, pan=0.28)
+
+    # 温暖音乐厅混响（通透有空间感）
+    buf = reverb(buf, rt=2.2, wet=0.24, seed=19)
+    i1, i0 = int(end * SR), int(max(0, end - 1.5) * SR)
+    buf[:, i0:i1] *= np.linspace(1, 0, i1 - i0)[None, :]
+    buf[:, i1:] = 0
+    return buf
+
+
 # ---------------------------------------------------------------- 音效
 def sweep(f0, f1, dur, kind='sine', curve='exp'):
     n = int(dur * SR)
@@ -882,9 +1093,102 @@ def sfx(name, dur=None):
         f = 330 + 240 * np.sin(2 * np.pi * 3.4 * t) * np.exp(-t * 2.5)
         x = 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) + 0.6 * bp(noise(n), 700, 4200)
         return x * np.exp(-t * 5.5) * 0.7
+    if name == 'swing':
+        # 挥剑破风：短促利落的高中频带通气刃破空声（0.16s）
+        n = int(0.16 * SR)
+        t = tvec(n)
+        nz = noise(n)
+        body = bp(nz, 650, 3200, 2) * np.sin(np.pi * t / 0.16) ** 1.4
+        edge = bp(nz, 2400, 7200, 2) * np.exp(-t * 24) * 0.55
+        whoosh = sweep(520, 190, 0.16) * np.sin(np.pi * t / 0.16) * 0.18
+        return (0.75 * body + edge + whoosh) * 0.85
     if name == 'hit':
-        n = int(0.12 * SR)
-        return 0.6 * bp(noise(n), 1500, 6000) * np.exp(-tvec(n) * 45) + 0.6 * np.sin(2 * np.pi * 140 * tvec(n)) * np.exp(-tvec(n) * 30)
+        # 饱满近战普攻打击感：低频胸腔闷击 + 中频肉感闷响 + 高频铁刃碰撞（0.19s）
+        n = int(0.19 * SR)
+        t = tvec(n)
+        sub = sweep(165, 58, 0.19) * np.exp(-t * 22)
+        punch = bp(noise(n), 280, 1600, 2) * np.exp(-t * 32)
+        snap_hi = bp(noise(n), 1800, 6800, 2) * np.exp(-t * 48)
+        clang = np.sin(2 * np.pi * 880 * t) * np.exp(-t * 42) * 0.25
+        out = 0.85 * sub + 0.65 * punch + 0.55 * snap_hi + clang
+        return np.tanh(out * 1.35) * 0.95
+    if name == 'crit':
+        # 满暴击重斩打击感：更深次低音重锤 + 厚实击碎感 + 清脆暴击金属星鸣（0.28s）
+        n = int(0.28 * SR)
+        t = tvec(n)
+        sub = sweep(190, 48, 0.28) * np.exp(-t * 16)
+        crunch = bp(noise(n), 350, 2800, 2) * np.exp(-t * 24)
+        blade = bp(noise(n), 2600, 8800, 2) * np.exp(-t * 36)
+        ring = (np.sin(2 * np.pi * 1320 * t) + 0.55 * np.sin(2 * np.pi * 1980 * t) + 0.35 * np.sin(2 * np.pi * 2640 * t)) * np.exp(-t * 18) * 0.34
+        out = 0.95 * sub + 0.72 * crunch + 0.60 * blade + ring
+        return np.tanh(out * 1.45) * 1.0
+    if name == 'fireball':
+        # 火球正手轰出：滚烫烈焰推射呼啸 + 火焰爆燃噼啪声（0.48s）
+        n = int(0.48 * SR)
+        t = tvec(n)
+        nz = noise(n)
+        roar = lp(nz, 1400, 2) * np.sin(np.pi * np.minimum(t / 0.48, 1)) ** 0.7 * np.exp(-t * 3.8)
+        flare = bp(nz, 1100, 4800, 2) * np.exp(-t * 8.5)
+        woosh = sweep(240, 620, 0.48) * np.exp(-t * 5.2) * 0.42
+        return np.tanh((0.85 * roar + 0.55 * flare + woosh) * 1.3) * 0.95
+    if name == 'tnt_fuse':
+        # 原版 TNT 点燃嘶嘶引信声（0.95s）
+        n = int(0.95 * SR)
+        t = tvec(n)
+        nz = noise(n)
+        sizz = bp(nz, 3200, 10500, 2) * (0.65 + 0.35 * np.sin(2 * np.pi * 24 * t))
+        sparks = hp(nz, 6500, 2) * (RNG.uniform(0, 1, n) > 0.96).astype(float) * 1.4
+        return (0.48 * sizz + 0.45 * sparks) * fade(n, 0.02, 0.15) * 0.78
+    if name == 'explode':
+        # 影院级 TNT/火球重爆破：次低音下潜冲击波 + 厚重中频炸裂 + 飞散碎块（1.35s）
+        n = int(1.35 * SR)
+        t = tvec(n)
+        nz = noise(n)
+        sub = sweep(115, 26, 1.35) * np.exp(-t * 3.6)
+        boom_mid = lp(nz, 900, 2) * np.exp(-t * 4.2)
+        crack = bp(nz, 900, 5200, 2) * np.exp(-t * 14)
+        debris = np.zeros(n)
+        for k in range(18):
+            i = int(RNG.uniform(0.05, 0.55) * SR)
+            m = int(0.045 * SR)
+            g = bp(noise(m), 700, 3800) * np.exp(-tvec(m) * 85)
+            debris[i:i + m] += g[:n - i] * 0.45
+        out = 1.15 * sub + 0.92 * boom_mid + 0.72 * crack + debris
+        return np.tanh(out * 1.35) * 1.0
+    if name == 'bed_break':
+        # 起床战争标志性拆床巨响：厚重木床粉碎 + 震耳低沉龙吼式警报余震（1.45s）
+        n = int(1.45 * SR)
+        t = tvec(n)
+        nz = noise(n)
+        wood = lp(nz, 2400, 2) * np.exp(-t * 6.5) + bp(nz, 1200, 4800, 2) * np.exp(-t * 18) * 0.7
+        sub = sweep(140, 34, 1.45) * np.exp(-t * 2.8)
+        roar = sum(wave('saw', hz(m) * (1 + d), n) for m in (36, 43, 48) for d in (-0.006, 0, 0.006))
+        roar = lp(np.tanh(roar * 0.45), 620, 2) * np.minimum(t / 0.04, 1) * np.exp(-t * 2.4)
+        out = 0.85 * wood + 1.05 * sub + 0.65 * roar
+        return np.tanh(out * 1.35) * 1.0
+    if name == 'pearl':
+        # 末影珍珠紫光瞬移：空灵反吸气声 + 晶莹紫曜谐波闪烁（0.48s）
+        n = int(0.48 * SR)
+        t = tvec(n)
+        pop = sweep(340, 1480, 0.16) * np.exp(-tvec(int(0.16 * SR)) * 18)
+        sh = (np.sin(2 * np.pi * 880 * t) + 0.6 * np.sin(2 * np.pi * 1318.5 * t) + 0.4 * np.sin(2 * np.pi * 1760 * t)) * np.exp(-t * 7.5)
+        air = bp(noise(n), 1400, 6200, 2) * np.sin(np.pi * t / 0.48) ** 1.5 * 0.45
+        out = 0.55 * sh + air
+        out[:len(pop)] += 0.68 * pop
+        return np.tanh(out * 0.85) * 0.92
+    if name == 'trap':
+        # 挖掘疲劳陷阱警报：两拍紧迫感双音警报脉冲 + 低频警示震颤（0.85s）
+        n = int(0.85 * SR)
+        t = tvec(n)
+        out = np.zeros(n)
+        for dt0, f1, f2 in ((0.0, 740, 1108.7), (0.28, 698.5, 1046.5)):
+            i = int(dt0 * SR)
+            m = min(int(0.24 * SR), n - i)
+            tt = tvec(m)
+            tone = (0.65 * np.sin(2 * np.pi * f1 * tt) + 0.35 * np.sin(2 * np.pi * f2 * tt)) * env(m, 0.008, 0.06, 0.65, 0.08)
+            out[i:i + m] += tone
+        sub = np.sin(2 * np.pi * 92 * t) * np.exp(-t * 4.5) * 0.45
+        return np.tanh((0.78 * out + sub) * 0.95) * 0.92
     if name == 'break':
         n = int(0.6 * SR)
         x = lp(noise(n), 3500) * np.exp(-tvec(n) * 7)
@@ -898,11 +1202,13 @@ def sfx(name, dur=None):
         out[:len(thump)] += 0.9 * thump
         return out
     if name in ('kill', 'boom'):
-        dur = 1.2 if name == 'boom' else 0.7
+        dur = 1.2 if name == 'boom' else 0.8
         n = int(dur * SR)
-        sub = sweep(90, 35, dur) * np.exp(-tvec(n) * (3 if name == 'boom' else 5))
-        nz = lp(noise(n), 1200) * np.exp(-tvec(n) * 6)
-        return 0.9 * sub + 0.45 * nz
+        t = tvec(n)
+        sub = sweep(120, 34, dur) * np.exp(-t * (3 if name == 'boom' else 4.8))
+        nz = lp(noise(n), 1500) * np.exp(-t * 6.5)
+        chime = (0.32 * np.sin(2 * np.pi * 1046.5 * t) + 0.22 * np.sin(2 * np.pi * 1568 * t)) * np.exp(-t * 6.0) if name == 'kill' else 0.0
+        return np.tanh((1.05 * sub + 0.55 * nz + chime) * 1.25) * 0.98
     if name == 'pop':
         return sweep(520, 980, 0.09) * env(int(0.09 * SR), 0.002, 0.03, 0.5, 0.04) * 0.6
     if name == 'stamp':
@@ -1050,7 +1356,11 @@ def main():
     # EP08：music_gain 管整条配乐（以前只乘在 cheer 那层上，底下这层芯片 BGM 不受控——用户反馈“氛围音乐声音太大”）
     music *= 0.11 * script.get('music_gain', 1.0) / (rms(music) + 1e-9)   # 芯片风 BGM 约 -19 dBFS RMS（× music_gain）
     style = script.get('music', 'cine')
-    if style == 'cheer':
+    if style == 'light':
+        # 清澈钢琴 + 原声木吉他轻音乐（不叠加老芯片底噪）
+        music = light_score(tl, cues, n)
+        music *= 0.095 * script.get('music_gain', 1.0) / (rms(music) + 1e-9)
+    elif style == 'cheer':
         cheer = cheer_score(tl, cues, n, calm=script.get('music_calm', False))
         music += cheer * (0.085 * script.get('music_gain', 1.0) / (rms(cheer) + 1e-9))   # music_gain：整体配乐音量倍数
     elif style == 'chip':
@@ -1069,7 +1379,12 @@ def main():
         gain[max(0, a - f):a] = np.linspace(1, 0, a - max(0, a - f))
     music *= gain[None, :]
     se = speech_env(voice)
-    if style in ('cheer', 'chip'):
+    if style == 'light':
+        # 轻音乐温柔多频段闪避：旁白响起时平稳让出人声中频（250 Hz–4 kHz），间隙自然浮起清澈钢琴与木吉他
+        for ch in range(2):
+            lo, hi = lp(music[ch], 240), hp(music[ch], 4200)
+            music[ch] = lo * (1 - 0.58 * se) + (music[ch] - lo - hi) * (1 - 0.80 * se) + hi * (1 - 0.65 * se)
+    elif style in ('cheer', 'chip'):
         # 轻快配乐比较满：人声频段（250 Hz–4 kHz）压得最狠，低频的鼓和贝斯、高频的沙锤少压一点，节奏不断
         for ch in range(2):
             lo, hi = lp(music[ch], 250), hp(music[ch], 4000)
@@ -1077,6 +1392,12 @@ def main():
     else:
         music *= (1 - 0.62 * se)[None, :]
 
+    # 按音效类型分层配平增益：让刀砍、暴击、火球、TNT 爆破与拆床打击感饱满厚实，搭桥/点击保持克制清爽
+    SFX_GAIN = {
+        'explode': 0.96, 'bed_break': 0.96, 'crit': 0.86, 'kill': 0.86, 'fireball': 0.84,
+        'hit': 0.80, 'trap': 0.76, 'pearl': 0.76, 'tnt_fuse': 0.68, 'swing': 0.58,
+        'shatter': 0.72, 'break': 0.72, 'place': 0.38, 'tick': 0.38, 'click': 0.38,
+    }
     fx = np.zeros((2, n))
     cache = {}
     for c in cues:
@@ -1085,8 +1406,9 @@ def main():
         key = (c['sfx'], c.get('dur'))
         if key not in cache:
             cache[key] = sfx(c['sfx'], c.get('dur'))
-        add(fx, c['t'], cache[key], 0.55, pan=float(RNG.uniform(-0.25, 0.25)))
-    fx = reverb(fx, rt=1.6, wet=0.18, seed=5)
+        g = SFX_GAIN.get(c['sfx'], 0.55)
+        add(fx, c['t'], cache[key], g, pan=float(RNG.uniform(-0.22, 0.22)))
+    fx = reverb(fx, rt=1.15, wet=0.14, seed=5)
 
     # 检查：说话的时候音乐比人声低多少（EP08 起要求 ≥ 16 dB）
     sp = se > 0.5

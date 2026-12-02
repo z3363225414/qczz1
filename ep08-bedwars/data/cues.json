@@ -42,430 +42,540 @@
   "scene": "flyover"
  },
  {
-  "t": 60.954,
+  "t": 56.454,
   "sfx": "score",
   "name": "run",
   "scene": "spawn"
  },
  {
-  "t": 76.96666666666667,
+  "t": 72.96666666666667,
   "sfx": "coin",
   "scene": "spawn"
  },
  {
-  "t": 80.559,
+  "t": 74.559,
   "sfx": "score",
   "name": "shop",
   "scene": "shop"
  },
  {
-  "t": 81.009,
+  "t": 75.009,
   "sfx": "chest",
   "scene": "shop"
  },
  {
-  "t": 112.605,
+  "t": 94.241,
   "sfx": "chest",
   "scene": "upgrade"
  },
  {
-  "t": 141.923,
+  "t": 113.96000000000001,
   "sfx": "score",
   "name": "chain",
   "scene": "mid"
  },
  {
-  "t": 142.68333333333334,
+  "t": 114.725,
   "sfx": "place",
   "scene": "mid"
  },
  {
-  "t": 143.48333333333332,
+  "t": 115.52499999999999,
   "sfx": "place",
   "scene": "mid"
  },
  {
-  "t": 144.25833333333333,
+  "t": 116.3,
   "sfx": "place",
   "scene": "mid"
  },
  {
-  "t": 145.03333333333333,
+  "t": 117.075,
   "sfx": "place",
   "scene": "mid"
  },
  {
-  "t": 145.8,
-  "sfx": "place",
-  "scene": "mid"
- },
- {
-  "t": 146.575,
-  "sfx": "place",
-  "scene": "mid"
- },
- {
-  "t": 147.35,
-  "sfx": "place",
-  "scene": "mid"
- },
- {
-  "t": 156.53333333333333,
+  "t": 123.91666666666667,
   "sfx": "ding",
   "scene": "mid"
  },
  {
-  "t": 160.08899999999997,
+  "t": 132.93800000000002,
   "sfx": "hit",
   "scene": "mid"
  },
  {
-  "t": 160.38899999999998,
+  "t": 133.208,
+  "sfx": "swing",
+  "scene": "mid"
+ },
+ {
+  "t": 133.258,
+  "sfx": "crit",
+  "scene": "mid"
+ },
+ {
+  "t": 133.688,
+  "sfx": "swing",
+  "scene": "mid"
+ },
+ {
+  "t": 133.698,
   "sfx": "hit",
   "scene": "mid"
  },
  {
-  "t": 160.83899999999997,
-  "sfx": "hit",
+  "t": 133.738,
+  "sfx": "crit",
   "scene": "mid"
  },
  {
-  "t": 160.88899999999998,
-  "sfx": "hit",
+  "t": 134.168,
+  "sfx": "swing",
   "scene": "mid"
  },
  {
-  "t": 161.38899999999998,
-  "sfx": "hit",
+  "t": 134.21800000000002,
+  "sfx": "crit",
   "scene": "mid"
  },
  {
-  "t": 166.775,
+  "t": 134.238,
+  "sfx": "ding",
+  "scene": "mid"
+ },
+ {
+  "t": 140.25,
   "sfx": "equip",
   "scene": "mid"
  },
  {
-  "t": 173.425,
+  "t": 143.8,
+  "sfx": "coin",
+  "scene": "mid"
+ },
+ {
+  "t": 153.16666666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 175.7,
+  "t": 155.28333333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 176.025,
+  "t": 155.58333333333334,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 176.34166666666667,
+  "t": 155.88333333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 176.66666666666666,
+  "t": 156.18333333333334,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.2,
+  "t": 156.81666666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.325,
+  "t": 156.94166666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.45,
+  "t": 157.05833333333334,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.56666666666666,
+  "t": 157.175,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.69166666666666,
+  "t": 157.29166666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.81666666666666,
+  "t": 157.40833333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 177.93333333333334,
+  "t": 157.525,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.05833333333334,
+  "t": 157.64166666666665,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.18333333333334,
+  "t": 157.75833333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.4,
+  "t": 157.96666666666667,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.5,
+  "t": 158.05833333333334,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.59166666666667,
+  "t": 158.14166666666665,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.68333333333334,
+  "t": 158.225,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.775,
+  "t": 158.31666666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.86666666666667,
+  "t": 158.4,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 178.96666666666667,
+  "t": 158.48333333333332,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.05833333333334,
+  "t": 158.575,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.15,
+  "t": 158.65833333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.24166666666667,
+  "t": 158.74166666666667,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.33333333333334,
+  "t": 158.83333333333334,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.43333333333334,
+  "t": 158.91666666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.525,
+  "t": 159,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.61666666666667,
+  "t": 159.09166666666667,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.70833333333334,
+  "t": 159.175,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 179.8,
+  "t": 159.25833333333333,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 187.85833333333332,
+  "t": 164.75833333333333,
   "sfx": "ding",
   "scene": "defend"
  },
  {
-  "t": 192.789,
+  "t": 169.286,
+  "sfx": "trap",
+  "scene": "defend"
+ },
+ {
+  "t": 175.71599999999998,
+  "sfx": "swing",
+  "scene": "defend"
+ },
+ {
+  "t": 175.766,
+  "sfx": "crit",
+  "scene": "defend"
+ },
+ {
+  "t": 176.236,
+  "sfx": "swing",
+  "scene": "defend"
+ },
+ {
+  "t": 176.286,
+  "sfx": "crit",
+  "scene": "defend"
+ },
+ {
+  "t": 176.316,
+  "sfx": "ding",
+  "scene": "defend"
+ },
+ {
+  "t": 182.87599999999998,
   "sfx": "score",
   "name": "duel",
   "scene": "raid"
  },
  {
-  "t": 193.79166666666666,
+  "t": 183.8,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 194.56666666666666,
+  "t": 184.575,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 195.33333333333334,
+  "t": 185.34166666666667,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 196.10833333333332,
+  "t": 186.11666666666667,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 196.88333333333333,
-  "sfx": "place",
+  "t": 198.952,
+  "sfx": "fireball",
   "scene": "raid"
  },
  {
-  "t": 197.65,
-  "sfx": "place",
+  "t": 199.37199999999999,
+  "sfx": "explode",
   "scene": "raid"
  },
  {
-  "t": 204.36666666666667,
+  "t": 199.492,
+  "sfx": "fall",
+  "scene": "raid"
+ },
+ {
+  "t": 206.332,
+  "sfx": "tnt_fuse",
+  "scene": "raid"
+ },
+ {
+  "t": 211.052,
+  "sfx": "explode",
+  "scene": "raid"
+ },
+ {
+  "t": 218.78333333333333,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 219.03333333333333,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 219.28333333333333,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 219.53333333333333,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 219.78333333333333,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 219.93333333333334,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 204.83333333333334,
+  "t": 219.99166666666667,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 220.24166666666667,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 220.49166666666667,
+  "sfx": "swing",
+  "scene": "raid"
+ },
+ {
+  "t": 220.54999999999998,
+  "sfx": "bed_break",
+  "scene": "raid"
+ },
+ {
+  "t": 220.54999999999998,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 206.59166666666667,
-  "sfx": "break",
-  "scene": "raid"
- },
- {
-  "t": 207.54999999999998,
-  "sfx": "break",
-  "scene": "raid"
- },
- {
-  "t": 211.05833333333334,
-  "sfx": "break",
-  "scene": "raid"
- },
- {
-  "t": 213.68333333333334,
+  "t": 220.63,
   "sfx": "shatter",
   "scene": "raid"
  },
  {
-  "t": 213.68333333333334,
-  "sfx": "break",
-  "scene": "raid"
- },
- {
-  "t": 213.78333333333333,
-  "sfx": "stamp",
-  "scene": "raid"
- },
- {
-  "t": 216.923,
+  "t": 223.086,
   "sfx": "rewind",
   "scene": "raid"
  },
  {
-  "t": 226.183,
+  "t": 228.796,
   "sfx": "score",
   "name": "duel",
   "scene": "counter"
  },
  {
-  "t": 228.901,
+  "t": 231.044,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 229.251,
+  "t": 231.34400000000002,
+  "sfx": "swing",
+  "scene": "counter"
+ },
+ {
+  "t": 231.394,
+  "sfx": "crit",
+  "scene": "counter"
+ },
+ {
+  "t": 231.764,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 229.651,
+  "t": 232.31400000000002,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 230.20100000000002,
-  "sfx": "hit",
-  "scene": "counter"
- },
- {
-  "t": 230.45100000000002,
+  "t": 232.56400000000002,
   "sfx": "fall",
   "scene": "counter"
  },
  {
-  "t": 237.367,
+  "t": 237.38,
   "sfx": "swell",
   "scene": "counter"
  },
  {
-  "t": 244.754,
+  "t": 244.784,
   "sfx": "score",
-  "name": "run",
+  "name": "peak",
   "scene": "final"
  },
  {
-  "t": 255.26600000000002,
+  "t": 251.752,
+  "sfx": "whoosh",
+  "scene": "final"
+ },
+ {
+  "t": 252.532,
+  "sfx": "pearl",
+  "scene": "final"
+ },
+ {
+  "t": 263.36199999999997,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 255.66600000000003,
+  "t": 263.662,
+  "sfx": "swing",
+  "scene": "final"
+ },
+ {
+  "t": 263.712,
+  "sfx": "crit",
+  "scene": "final"
+ },
+ {
+  "t": 264.032,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 255.96600000000004,
-  "sfx": "hit",
+  "t": 264.12199999999996,
+  "sfx": "swing",
   "scene": "final"
  },
  {
-  "t": 256.146,
-  "sfx": "hit",
+  "t": 264.17199999999997,
+  "sfx": "crit",
   "scene": "final"
  },
  {
-  "t": 256.41600000000005,
-  "sfx": "hit",
+  "t": 264.582,
+  "sfx": "swing",
   "scene": "final"
  },
  {
-  "t": 256.62600000000003,
-  "sfx": "hit",
+  "t": 264.632,
+  "sfx": "crit",
   "scene": "final"
  },
  {
-  "t": 256.646,
+  "t": 264.652,
   "sfx": "kill",
   "scene": "final"
  },
  {
-  "t": 267.507,
+  "t": 264.73199999999997,
+  "sfx": "ding",
+  "scene": "final"
+ },
+ {
+  "t": 273.253,
   "sfx": "confetti",
   "scene": "victory"
  },
  {
-  "t": 267.557,
+  "t": 273.303,
   "sfx": "score",
   "name": "outro",
+  "scene": "victory"
+ },
+ {
+  "t": 274.053,
+  "sfx": "confetti",
   "scene": "victory"
  }
 ]

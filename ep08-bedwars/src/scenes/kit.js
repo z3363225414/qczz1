@@ -31,6 +31,10 @@ export function makeHand(extra = {}) {
   // 原版第一人称右手的物品挂点：equip（偏移 + 挥动时的平移）→ vSwing（挥动时的旋转）→ holder（显示参数）→ 物品
   const vEquip = new THREE.Group(), vSwing = new THREE.Group(), holder = new THREE.Group();
   sway.add(vEquip); vEquip.add(vSwing); vSwing.add(holder);
+  // 随相机柔和手持补光，确保玩家背光朝向时原版像素剑纹理与金属光泽依然清晰饱满
+  const handLight = new THREE.PointLight('#fff8ee', 1.65, 2.4, 1.4);
+  handLight.position.set(0.18, 0.28, -0.18);
+  root.add(handLight);
   const items = { ...extra, sword_iron: itemMesh('sword', 'sword_iron', 1), sword_diamond: itemMesh('sword', 'sword_diamond', 1), sword_jade: itemMesh('sword', 'sword_jade', 1) };
   let cur = null;
   const q = new THREE.Quaternion(), qa = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0);
@@ -44,33 +48,38 @@ export function makeHand(extra = {}) {
         cur = held.item;
         const m = cur && items[cur];
         if (m) {
-          const blk = m.userData.block;
+          const blk = m.userData.block, orb = m.userData.orb;
           m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
           if (blk) { m.children.forEach(c => { c.rotation.set(0, 0, 0); c.scale.setScalar(1); }); }
-          holder.position.set(...(blk ? [0, 0, 0] : [1.13 / 16, 3.2 / 16, 1.13 / 16]));
+          holder.position.set(...(blk ? [0, 0, 0] : orb ? [-0.02, 0.04, 0.04] : [0.05, 0.14, 0.03]));
           const T = (typeof window !== 'undefined' && window.__HANDP) || {};
-          holder.rotation.set(...(T.rot || (blk ? [0, -45 * D, 0] : [0, 90 * D, -25 * D])), 'XYZ');   // 原版参数的镜像（原版物品模型的左右和这里的像素图相反）
-          holder.scale.setScalar(blk ? 0.4 : 0.68);
+          // EP08 v4 修正原版《我的世界》第一人称持刀姿势：
+          //   SPR.sword 对角线从左下(-X,-Y)指右上(+X,+Y)（45°）。
+          //   先绕 Z 轴 +25° 把剑抬起到 70° 修长竖挺（之前写反成 -25° 导致剑平躺在右下角！），
+          //   再绕 Y 轴 +58° 使剑刃自然指向前上方并呈现明亮像素剑面与立体边缘，还原原版 MC 手持感！
+          holder.rotation.set(...(T.rot || (blk ? [0, -45 * D, 0] : orb ? [0, 14 * D, 0] : [0, 58 * D, 25 * D])), 'XYZ');
+          holder.scale.setScalar(blk ? 0.38 : orb ? 0.48 : 0.60);
           holder.add(m);
         }
       }
       const hasItem = !!(cur && items[cur]);
       equip.visible = !hasItem; vEquip.visible = hasItem;
-      // 手的动态（用户反馈：太死板）：转头惯性、走路划弧、呼吸、冲刺压低、砍中后坐、被打下沉
+      // 手的动态：转头惯性、走路划弧、呼吸、冲刺压低、砍中顿挫后坐、被打下沉
       const t = dyn.t || 0, yv = clamp((dyn.yawV || 0) / 4, -1, 1), pv = clamp((dyn.pitchV || 0) / 4, -1, 1);
       const run = clamp(((dyn.sp || 0) - 4.4) / 1.3), still = clamp(1 - (dyn.sp || 0) / 1.5);
       const br = Math.sin(t * 1.9) * still, hit = dyn.hitK || 0, hurt = dyn.hurtK || 0;
-      sway.rotation.set((s.pitch - s.armPitch) * 0.3 - pv * 0.10 + br * 0.012 + run * 0.08, -(s.yaw - s.armYaw) * 0.3 - yv * 0.16, -yv * 0.10 + bv.roll * 1.6);
-      sway.position.set(bv.x * 1.25 - yv * 0.05, bv.y * 1.3 + br * 0.006 - run * 0.03 + pv * 0.03 - hurt * 0.06, hit * 0.035 + run * 0.02);
+      sway.rotation.set((s.pitch - s.armPitch) * 0.28 - pv * 0.09 + br * 0.012 + run * 0.06 - hit * 0.14, -(s.yaw - s.armYaw) * 0.28 - yv * 0.14, -yv * 0.08 + bv.roll * 1.4);
+      sway.position.set(bv.x * 1.15 - yv * 0.045, bv.y * 1.2 + br * 0.006 - run * 0.025 + pv * 0.025 - hurt * 0.065, hit * 0.065 + run * 0.02);
       const pull = sw ? sw.pull : 0, arc = sw ? sw.arc : 0, fo = sw ? sw.follow : 0;
       if (hasItem) {
-        // 原版：translate(−0.4·f1, 0.2·sin(2π√p), −0.2·sin(πp)) → 右手偏移 → rotY(45 − 20f) rotZ(−20·f1) rotX(−80·f1) rotY(−45)
-        const f1 = arc, f = arc * arc, up = 0.2 * Math.sin(Math.PI * arc) * (1 - arc);
-        vEquip.position.set(0.56 - 0.4 * f1 + 0.04 * pull, -0.52 - 0.6 * (1 - held.equip) + up + 0.05 * pull, -0.72 - 0.2 * f1 + 0.03 * pull);
-        q.setFromAxisAngle(Y, (45 - 20 * f) * D);
-        qa.setFromAxisAngle(Z, -20 * f1 * D); q.multiply(qa);
-        qa.setFromAxisAngle(X, (-80 * f1 + 14 * pull - 10 * fo) * D); q.multiply(qa);
-        qa.setFromAxisAngle(Y, -45 * D); q.multiply(qa);
+        // 原版 Minecraft 第一人称挥剑轨迹：
+        //   蓄力(pull)：剑尖微向右上回收蓄势；挥出(arc)：沿前左下方利落斜劈；收势(fo)：柔和回弹归位
+        const f1 = arc, f = arc * arc, up = 0.16 * Math.sin(Math.PI * arc);
+        vEquip.position.set(0.58 - 0.36 * f1 + 0.05 * pull, -0.56 - 0.58 * (1 - held.equip) + up - 0.08 * f + 0.05 * pull, -0.78 - 0.18 * f1 + 0.04 * pull);
+        q.setFromAxisAngle(Y, (42 - 22 * f) * D);
+        qa.setFromAxisAngle(Z, (-26 * f1 + 8 * pull) * D); q.multiply(qa);
+        qa.setFromAxisAngle(X, (-78 * f1 + 16 * pull - 12 * fo) * D); q.multiply(qa);
+        qa.setFromAxisAngle(Y, -42 * D); q.multiply(qa);
         vSwing.quaternion.copy(q);
       } else {
         equip.position.set(0.5, -0.56 - 0.6 * (1 - held.equip), -0.62);
@@ -253,33 +262,41 @@ export function combatFX(S, G) {
   const bossIds = new Set(G.mobs.filter(m => m.boss).map(m => m.id));
   const hy = id => (bossIds.has(id) ? 2.6 : 1.3);
   const myHits = G.hits.filter(h => h[1] === 'me');
+  const hurtHits = G.hits.filter(h => h[2] === 'me');
   myHits.forEach(([t, , tgt, dmg], i) => {
     const p = posOf(tgt, t), c = [p[0], p[1] + hy(tgt), p[2]];
-    glow.emit(t, 0.45, 16, F.P.burst(c, 3.4, 5, 0.16), ['#ffffff', '#ffe9a0', '#ffd36a'], 100 + i);
-    if (dmg >= 12) glow.emit(t, 0.75, 30, F.P.burst(c, 5.8, 3, 0.22), ['#ffd36a', '#ffb020', '#ffffff'], 300 + i);
-    S.fx.add(t, c, { n: 10, speed: 1.4, gravity: 6, size: 0.06, colors: ['#ff5555', '#aa2222'], seed: 400 + i, life: 0.5 });
+    // EP08 v4 饱满打击感：高亮白金暴击星花 + 冰蓝锐刃火花 + 明显红白受击粒
+    glow.emit(t, 0.55, 34, F.P.burst(c, 4.6, 4.8, 0.22), ['#ffffff', '#ffe990', '#ffd36a', '#7ef6ff'], 100 + i);
+    if (dmg >= 7) glow.emit(t, 0.72, 26, F.P.burst(c, 5.8, 3.6, 0.24), ['#ffd36a', '#ffae30', '#ffffff'], 300 + i);
+    S.fx.add(t, c, { n: 18, speed: 2.2, gravity: 7.5, size: 0.085, colors: ['#ff5555', '#ffd36a', '#ffffff'], seed: 400 + i, life: 0.55 });
   });
   for (const m of G.mobs) {
     const a = G[m.id]; if (a.deadAt === Infinity || m.offscreen) continue;   // EP08：画面外被击杀的不出特效
     const p = posOf(m.id, a.deadAt), c = [p[0], p[1] + 0.6, p[2]], t0 = a.deadAt + 0.8;
     if (!m.noOrbs) glow.emit(t0, 1.3, m.boss ? 60 : 9, F.P.homing(c, dt => eye(t0 + dt), 0.16), ['#b8ff50', '#f0ff70', '#80ff40'], 500 + m.id.length * 7 + m.id.charCodeAt(m.id.length - 1));
-    S.fx.add(a.deadAt + 0.7, c, { n: m.boss ? 160 : 26, speed: m.boss ? 3 : 1.2, gravity: -0.8, size: m.boss ? 0.16 : 0.1, colors: m.boss ? ['#ffd36a', '#fff2b0', '#ffffff'] : ['#ffffff', '#dddddd'], seed: 600 + m.id.charCodeAt(m.id.length - 1), life: 1.0, up: 0.5 });
+    S.fx.add(a.deadAt + 0.7, c, { n: m.boss ? 160 : 38, speed: m.boss ? 3 : 1.9, gravity: -0.8, size: m.boss ? 0.16 : 0.12, colors: m.boss ? ['#ffd36a', '#fff2b0', '#ffffff'] : ['#ffffff', '#ffe9a0', '#7ef6ff'], seed: 600 + m.id.charCodeAt(m.id.length - 1), life: 1.0, up: 0.65 });
   }
   const slams = G.hits.filter(h => bossIds.has(h[1])).map(h => ({ t: h[0] - 0.05, id: h[1] }));
   const slamRings = slams.map(() => { const m = F.makeRing('#c070ff'); st.add(m); return m; });
   const warn = slams.map(() => { const m = F.makeRune('#ff3030'); st.add(m); return m; });
   slams.forEach((s, i) => { const p = posOf(s.id, s.t); glow.emit(s.t, 0.8, 40, F.P.burst([p[0], p[1] + 0.3, p[2]], 4, 6, 0.2), ['#8a6a5a', '#b09080', '#c070ff'], 800 + i); });
-  const arcs = [F.makeArc('#e8f4ff'), F.makeArc('#e8f4ff')], bigArc = F.makeArc('#ffe08a');
-  [...arcs, bigArc].forEach(m => st.camera.add(m));
+  const arcs = [F.makeArc('#88d8f8'), F.makeArc('#e4be64')], bigArc = F.makeArc('#f0c858');
+  [...arcs, bigArc].forEach(m => { if (m.material) m.material.opacity = 0.68; st.camera.add(m); });
   const finals = new Set(G.mobs.filter(m => m.boss).map(m => G[m.id].deadAt - 0.02));
+  const pvpKills = new Set(G.mobs.filter(m => !m.boss && !m.offscreen && G[m.id].deadAt < Infinity).map(m => G[m.id].deadAt));
   S.cfx = {
     slams,
     update(t) {
       arcs.forEach(m => { m.visible = false; }); bigArc.visible = false;
-      myHits.forEach(([ht, , , dmg], i) => { if (t >= ht - 0.08 && t < ht + 0.2) (finals.has(ht) || dmg >= 15 ? F.arcAt(bigArc, t, ht - 0.08, 0.3, false, 1.6) : F.arcAt(arcs[i % 2], t, ht - 0.08, 0.22, i % 2 === 1, 1)); });
+      myHits.forEach(([ht, , , dmg], i) => { if (t >= ht - 0.07 && t < ht + 0.22) (finals.has(ht) || dmg >= 10 ? F.arcAt(bigArc, t, ht - 0.07, 0.28, false, 1.45) : F.arcAt(arcs[i % 2], t, ht - 0.07, 0.24, i % 2 === 1, 1.2)); });
       slams.forEach((s, i) => { const p = posOf(s.id, s.t); F.ringAt(slamRings[i], t, s.t, 0.7, [p[0], p[1] + 0.08, p[2]], 0.6, 7, 0.9); F.runeAt(warn[i], t, s.t - 0.75, s.t, [p[0], p[1] + 0.06, p[2] - 1.2], 3.2, 0.8); });
-      let sh = 0; for (const s of slams) sh = Math.max(sh, 0.12 * env(t, s.t, s.t + 0.35, 0.02, 0.33));
+      let sh = 0;
+      for (const s of slams) sh = Math.max(sh, 0.12 * env(t, s.t, s.t + 0.35, 0.02, 0.33));
       for (const tf of finals) sh = Math.max(sh, 0.18 * env(t, tf, tf + 0.6, 0.02, 0.5));
+      // EP08 v4 饱满打击震屏：每次 PvP 劈砍命中触发干脆利落的微震，终结击杀额外加重！
+      for (const [ht, , , dmg] of myHits) if (t >= ht && t < ht + 0.18) sh = Math.max(sh, (dmg >= 9 ? 0.085 : 0.052) * Math.pow(1 - (t - ht) / 0.18, 2));
+      for (const [ht] of hurtHits) if (t >= ht && t < ht + 0.22) sh = Math.max(sh, 0.068 * Math.pow(1 - (t - ht) / 0.22, 2));
+      for (const tk of pvpKills) if (t >= tk && t < tk + 0.32) sh = Math.max(sh, 0.095 * Math.pow(1 - (t - tk) / 0.32, 2));
       return sh;
     },
   };

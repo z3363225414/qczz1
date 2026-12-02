@@ -1,0 +1,305 @@
+# 云端多机并行配音、时间轴对齐与 S4 混音（零本机 CPU 占用）
+# 用法：GitHub 网页 → Actions → "云端并行配音与混音 (Qwen3-TTS)" → Run workflow
+# 可复用于任意期目录（默认读取 <ep>/script.json 里的 voice.model，自动下载并缓存模型）。
+name: 云端并行配音与混音 (Qwen3-TTS)
+
+on:
+  push:
+    tags:
+      - 'run-tts-*'
+  workflow_dispatch:
+    inputs:
+      ep:
+        description: 期目录（如 ep09-rpgcraft / ep10-xxx）
+        required: true
+        default: ep08-bedwars
+      shards:
+        description: 并行云端机器数（建议 6–12，最多 20）
+        required: true
+        default: "10"
+      redo:
+        description: 仅强制重念的句号（逗号分隔，如 N06,Q03；留空则自动补齐所有未缓存的句子）
+        required: false
+        default: ""
+      refresh_cues:
+        description: 合成完后顺便刷新 data/cues.json 并跑 audio.py 混音
+        type: boolean
+        default: true
+      push_to_branch:
+        description: 完成后自动提交并推送到当前分支
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      model_name: ${{ steps.plan.outputs.model_name }}
+      ep: ${{ steps.plan.outputs.ep }}
+      redo: ${{ steps.plan.outputs.redo }}
+      from_run_id: ${{ steps.plan.outputs.from_run_id }}
+      pull_only: ${{ steps.plan.outputs.pull_only }}
+      has_work: ${{ steps.plan.outputs.has_work }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EP: ${{ inputs.ep || 'ep08-bedwars' }}
+          SHARDS: ${{ inputs.shards || '10' }}
+          REDO: ${{ inputs.redo || '' }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re
+
+          ep = os.environ['EP']
+          shards = max(1, min(20, int(os.environ['SHARDS'])))
+          redo_raw = os.environ['REDO'].strip()
+          ref = os.environ.get('REF_NAME', '')
+          from_run_id = ''
+          pull_only = 'false'
+          if ref.startswith('run-tts-pull-'):
+              from_run_id = ref[len('run-tts-pull-'):].strip()
+              pull_only = 'true'
+          elif ref.startswith('run-tts-shards-'):
+              pull_only = 'true'
+          elif ref.startswith('run-tts-from-'):
+              from_run_id = ref[len('run-tts-from-'):].strip()
+          elif not redo_raw and ref.startswith('run-tts-redo-'):
+              redo_raw = ref[len('run-tts-redo-'):].replace('-', ',')
+          redo = [x.strip() for x in redo_raw.split(',') if x.strip()]
+          epdir = os.path.join(os.getcwd(), ep)
+          sc = json.load(open(os.path.join(epdir, 'script.json'), encoding='utf-8'))
+          voice = sc['voice']
+          model_name = voice.get('model', 'Qwen3-TTS-12Hz-1.7B-Base')
+          cache_dir = os.path.join(epdir, 'data', 'tts')
+
+          def say_text(line):
+              if voice.get('engine') == 'qwen':
+                  if 'say_qwen' in line:
+                      s = line['say_qwen']
+                  else:
+                      s = line['sub'].replace('“', '').replace('”', '').replace('——', '，')
+                      s = re.sub(r'([0-9]+年(?:[0-9]+月)?)，', r'\1', s)
+                      s = re.sub(r'\s+', ' ', s).replace(' ，', '，')
+                  for a, b in (voice.get('replace') or {}).items():
+                      s = s.replace(a, b)
+                  return s
+              return line.get('say', line['sub'])
+
+          def cache_key(say, take, speed=1.0):
+              v = {k: x for k, x in voice.items() if k not in ('replace', 'candidates', 'pauses', 'rate', 'rate_floor')}
+              key = [say, v, take] if speed == 1.0 else [say, v, take, speed]
+              return hashlib.sha1(json.dumps(key, ensure_ascii=False).encode()).hexdigest()[:12]
+
+          if from_run_id:
+              ids = []
+          elif redo:
+              ids = redo
+          else:
+              ids = []
+              for scene in sc['scenes']:
+                  for line in scene['lines']:
+                      key = cache_key(say_text(line), line.get('take', 0), line.get('speed', 1.0))
+                      p = os.path.join(cache_dir, line['use']) if line.get('use') else os.path.join(cache_dir, f"{line['id']}-{key}.flac")
+                      if not os.path.exists(p):
+                          ids.append(line['id'])
+
+          buckets = [[] for _ in range(min(shards, len(ids)))] if ids else []
+          for idx, lid in enumerate(ids):
+              buckets[idx % len(buckets)].append(lid)
+
+          matrix = [{"idx": i, "ids": ",".join(b)} for i, b in enumerate(buckets)]
+          print(f"Planned {len(ids)} lines across {len(matrix)} cloud shards (model={model_name}, from_run_id={from_run_id})")
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f"model_name={model_name}\n")
+              f.write(f"ep={ep}\n")
+              f.write(f"redo={','.join(redo)}\n")
+              f.write(f"from_run_id={from_run_id}\n")
+              f.write(f"pull_only={pull_only}\n")
+              f.write(f"has_work={'true' if matrix else 'false'}\n")
+              f.write(f"matrix={json.dumps(matrix)}\n")
+          PY
+
+  tts:
+    needs: plan
+    if: needs.plan.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - name: 释放 Runner 磁盘空间
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: 安装 ffmpeg 与 Python 语音依赖（CPU PyTorch + Qwen3-TTS + SenseVoice）
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+          pip install -q -r requirements.txt
+
+      - name: 缓存并准备模型（Qwen3-TTS + SenseVoice）
+        id: cache-models
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ needs.plan.outputs.model_name }}-sensevoice-v1
+
+      - name: 下载缺失模型
+        env:
+          MODEL_NAME: ${{ needs.plan.outputs.model_name }}
+        run: |
+          mkdir -p models
+          if [ ! -d "models/$MODEL_NAME" ] || [ -z "$(ls -A "models/$MODEL_NAME" 2>/dev/null)" ]; then
+            python3 tools/hf_download.py "Qwen/$MODEL_NAME"
+          fi
+          SV="sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
+          if [ ! -f "models/$SV/model.int8.onnx" ] && [ ! -f "models/$SV/model.onnx" ]; then
+            curl -sSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${SV}.tar.bz2" | tar -xjf - -C models
+          fi
+
+      - name: 合成本分片旁白
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          IDS: ${{ matrix.shard.ids }}
+          REDO: ${{ needs.plan.outputs.redo }}
+        run: |
+          export QWEN_PY="$(which python3)"
+          export TTS_THREADS=4
+          mkdir -p /tmp/tts_out
+          if [ -n "$REDO" ]; then
+            python3 tools/tts.py "$EP" --only "$IDS" --redo "$IDS"
+          else
+            python3 tools/tts.py "$EP" --only "$IDS"
+          fi
+          IFS=',' read -ra ARR <<< "$IDS"
+          for lid in "${ARR[@]}"; do
+            cp -f "$EP/data/tts/${lid}-"*.flac /tmp/tts_out/ 2>/dev/null || true
+          done
+          ls -lh /tmp/tts_out/
+
+      - name: 上传分片音频产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: tts-shard-${{ matrix.shard.idx }}
+          path: /tmp/tts_out/*.flac
+          retention-days: 2
+
+  finalize:
+    needs: [plan, tts]
+    if: always() && (needs.tts.result == 'success' || needs.tts.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 释放 Runner 磁盘空间
+        if: needs.plan.outputs.pull_only != 'true'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        if: needs.plan.outputs.pull_only != 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        if: needs.plan.outputs.pull_only != 'true'
+        with:
+          node-version: "22"
+
+      - name: 下载所有分片音频到 data/tts/
+        if: needs.plan.outputs.has_work == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tts-shard-*
+          merge-multiple: true
+          path: ${{ needs.plan.outputs.ep }}/data/tts
+
+      - name: 从指定历史 Run 恢复已合成的分片音频
+        if: needs.plan.outputs.from_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.plan.outputs.from_run_id }}
+          github-token: ${{ github.token }}
+          pattern: tts-shard-*
+          merge-multiple: true
+          path: ${{ needs.plan.outputs.ep }}/data/tts
+
+      - name: 恢复缓存的语音模型
+        if: needs.plan.outputs.pull_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ needs.plan.outputs.model_name }}-sensevoice-v1
+
+      - name: 安装依赖与准备 SenseVoice 模型
+        if: needs.plan.outputs.pull_only != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox
+          pip install -q sherpa-onnx numpy soundfile scipy praat-parselmouth
+          mkdir -p models
+          SV="sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
+          if [ ! -f "models/$SV/model.int8.onnx" ] && [ ! -f "models/$SV/model.onnx" ]; then
+            curl -sSL --retry 3 --connect-timeout 30 --max-time 300 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${SV}.tar.bz2" | tar -xjf - -C models
+          fi
+
+      - name: 汇总生成真实时间轴、整条旁白与英文专名复检
+        if: needs.plan.outputs.pull_only != 'true'
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+        run: |
+          export QWEN_PY="$(which python3)"
+          export TTS_THREADS=4
+          python3 tools/tts.py "$EP"
+          python3 tools/encheck.py "$EP" || true
+
+      - name: 刷新音效点并执行 S4 混音
+        if: ${{ needs.plan.outputs.pull_only != 'true' && (github.event_name == 'push' || inputs.refresh_cues == true) }}
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+        run: |
+          npm --prefix /tmp/pw install --no-save playwright-core
+          /tmp/pw/node_modules/.bin/playwright-core install chromium --with-deps
+          export PLAYWRIGHT_DIR=/tmp/pw/node_modules
+          node tools/render.mjs "$EP" cues
+          python3 tools/audio.py "$EP"
+
+      - name: 提交并推送配音、时间轴与混音结果
+        if: ${{ github.event_name == 'push' || inputs.push_to_branch == true }}
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$EP/data/tts/"
+          for f in "$EP/data/timeline.json" "$EP/data/timeline.js" "$EP/data/narration.flac" "$EP/data/cues.json" "$EP/assets/audio/mix.m4a" "$EP/out/subtitles.srt"; do
+            [ -f "$f" ] && git add "$f" || true
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "$EP: cloud TTS shards synced"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:refs/heads/main
+          else
+            echo "No changes to commit."
+          fi

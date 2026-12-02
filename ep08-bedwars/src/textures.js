@@ -191,6 +191,18 @@ Object.assign(TILE_DEFS, {
   red_lacquer: () => paint(67, noiseOf(P(['#c8342a', '#d03a2e', '#bc2f25']), [[0.04, hex('#e0b040')]])),
   wool_lime: () => wool('#86cc2a'), wool_light_blue: () => wool('#5fb0e8'), wool_magenta: () => wool('#c055c0'), wool_brown: () => wool('#7a5232'), wool_light_gray: () => wool('#a8a8ac'),
   glow_cyan: () => glow('#7fe8ff'), glow_purple: () => glow('#c080ff'), glow_red: () => glow('#ff5040'), glow_blue: () => glow('#8fb0ff'),
+  stone_bricks: () => paint(71, (x, y, r) => {
+    const row = y >> 3, mortar = y % 8 === 7 || (x + (row % 2) * 8) % 16 === 15;
+    return mortar ? mul(hex('#525458'), 0.94 + r() * 0.1) : mul(pick(r, P(['#7c7e83', '#86888d', '#73757a', '#8e9096'])), 0.96 + r() * 0.06);
+  }),
+  prismarine: () => paint(72, (x, y, r) => {
+    const cr = (x + y * 2) % 7 === 0 || (x * 2 - y + 16) % 9 === 0;
+    return cr ? mul(hex('#3a7d78'), 0.92 + r() * 0.12) : mul(pick(r, P(['#58a89d', '#4c998f', '#66b8ac', '#468a82'])), 0.95 + r() * 0.08);
+  }),
+  beacon_core: () => paint(73, (x, y, r) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    return d > 6.2 ? hex('#8ee8f8') : d > 4.2 ? hex('#c8f8ff') : mul(hex('#ffffff'), 0.97 + r() * 0.03);
+  }),
 });
 
 
@@ -204,7 +216,7 @@ const BLOCKS = {
 };
 export function blockFaces(type) { return BLOCKS[type] || { top: type, side: type, bottom: type }; }
 export const CUTOUT = new Set(['leaves', 'glass', 'wheat', 'cherry', 'wheat_block', 'spawner']);
-export const EMISSIVE = new Set(['lantern', 'glow_white', 'glow_gold', 'lava', 'glow_cyan', 'glow_purple', 'glow_red', 'glow_blue']);
+export const EMISSIVE = new Set(['lantern', 'glow_white', 'glow_gold', 'lava', 'glow_cyan', 'glow_purple', 'glow_red', 'glow_blue', 'beacon_core']);
 
 // ---------------------------------------------------------------- 图集
 export const TILE_INDEX = {};
@@ -504,6 +516,14 @@ const SPR = {
     if (x - y >= -1 && x - y <= 1 && x >= 6 && x <= 12 && y >= 6 && y <= 12) return x - y === 1 ? 'a' : 'l';     // 另一片
     return null;
   });
+  SPR.orb = grid((x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d > 5.8) return null;
+    if (d > 4.6) return 'a';
+    if (x < 6.5 && y < 6.5 && d < 3.6) return 'w';
+    if (d < 2.4) return 'g';
+    return 'l';
+  });
 })();
 export const SPRITE_PAL = {
   ingot_iron: { a: '#4a4a4e', w: '#ffffff', l: '#d8d8dc', d: '#8a8a90' },
@@ -519,6 +539,10 @@ export const SPRITE_PAL = {
   sword_dark: { a: '#12081c', w: '#f0d8ff', l: '#7a3ab0', g: '#ff3a3a', k: '#2a1a0a' },
   pickaxe_iron: { a: '#3a3a44', w: '#d8dde2', k: '#7a5230' },
   sword_wood: { a: '#3a2412', w: '#d9b27a', l: '#a8794a', g: '#6b4a2b', k: '#4a3018' },
+  sword_stone: { a: '#3a3a40', w: '#cfd3d8', l: '#969aa2', g: '#7a5a30', k: '#5a3d1f' },
+  fireball: { a: '#6a1208', l: '#ff6a18', g: '#ffd440', w: '#fff8c8' },
+  ender_pearl: { a: '#082428', l: '#1e7874', g: '#4df2d8', w: '#d8fff8' },
+  apple_gold: { a: '#7a5206', l: '#f4c830', d: '#c28c14', w: '#fff8b8', k: '#5b3a1a', g: '#ffe878' },
   axe_iron: { a: '#2e2e36', w: '#ffffff', l: '#c8d0d8', k: '#7a5230' },
   shears: { a: '#2e2e36', w: '#ffffff', l: '#c8d0d8', r: '#c8423b' },
   pickaxe_diamond: { a: '#1d4f4b', w: '#7fe9df', k: '#7a5230' },

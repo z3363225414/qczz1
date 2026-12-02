@@ -5,7 +5,8 @@ import json, os, re, sys
 import numpy as np, soundfile as sf, sherpa_onnx
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ep = sys.argv[1]; only = set(sys.argv[2].split(',')) if len(sys.argv) > 2 else None
-d = os.path.join(ROOT, 'models', 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
+MODELS = os.environ.get('MODELS_DIR', os.path.join(ROOT, 'models'))
+d = os.path.join(MODELS, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
 asr = sherpa_onnx.OfflineRecognizer.from_sense_voice(model=f'{d}/model.int8.onnx', tokens=f'{d}/tokens.txt', language='en', use_itn=False, num_threads=4)
 tl = json.load(open(os.path.join(ROOT, ep, 'data', 'timeline.json'), encoding='utf-8'))
 nar, sr = sf.read(os.path.join(ROOT, ep, 'data', 'narration.flac'), dtype='float32')

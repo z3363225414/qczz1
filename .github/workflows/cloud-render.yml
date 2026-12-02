@@ -1,0 +1,373 @@
+# 云端多机矩阵 1080p 120 帧渲染、两遍分章、无缝音轨、S1-S13 自检与 Releases 发布（零本机 CPU 占用）
+# 用法：GitHub 网页 → Actions → "云端并行渲染与出片 (1080p120)" → Run workflow
+# 公开仓库支持同时 20 路免费并发，成品直接打包到 GitHub Releases 下载。
+name: 云端并行渲染与出片 (1080p120)
+
+on:
+  push:
+    tags:
+      - 'run-render-*'
+  workflow_dispatch:
+    inputs:
+      ep:
+        description: 期目录（如 ep09-rpgcraft / ep10-xxx）
+        required: true
+        default: ep08-bedwars
+      fps:
+        description: 渲染帧率（默认 120）
+        required: true
+        default: "120"
+      shards:
+        description: 并行云端机器数（公开仓库最多 20 路并发，默认 16）
+        required: true
+        default: "16"
+      push_chapters:
+        description: 将 ≤ 85 MiB 分段成片、独立字幕、双封面与合并脚本推回仓库
+        type: boolean
+        default: true
+      publish_release:
+        description: 将完整 1080p120 成片、60fps 8Mbps 预览、双封面与完整字幕发到 GitHub Releases
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      total_frames: ${{ steps.plan.outputs.total_frames }}
+      duration: ${{ steps.plan.outputs.duration }}
+      ep: ${{ steps.plan.outputs.ep }}
+      fps: ${{ steps.plan.outputs.fps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          EP: ${{ inputs.ep || 'ep08-bedwars' }}
+          FPS: ${{ inputs.fps || '120' }}
+          SHARDS: ${{ inputs.shards || '20' }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          ep = os.environ['EP']
+          fps = int(os.environ['FPS'])
+          shards = max(1, min(20, int(os.environ['SHARDS'])))
+          tl = json.load(open(os.path.join(ep, 'data', 'timeline.json'), encoding='utf-8'))
+          dur = float(tl['duration'])
+          total_frames = round(dur * fps)
+
+          # 按精确整数帧切分，保证相邻分片 0 漏帧、0 重叠
+          matrix = []
+          for i in range(shards):
+              f0 = (total_frames * i) // shards
+              f1 = (total_frames * (i + 1)) // shards
+              if f1 <= f0:
+                  continue
+              matrix.append({
+                  "idx": f"{i:03d}",
+                  "f0": f0,
+                  "f1": f1,
+                  "n": f1 - f0,
+                  "a": f"{f0 / fps:.8f}",
+                  "b": f"{f1 / fps:.8f}",
+              })
+
+          print(f"Planned {total_frames} frames ({dur:.3f}s @ {fps}fps) across {len(matrix)} cloud runners")
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f"ep={ep}\n")
+              f.write(f"fps={fps}\n")
+              f.write(f"duration={dur}\n")
+              f.write(f"total_frames={total_frames}\n")
+              f.write(f"matrix={json.dumps(matrix)}\n")
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装 ffmpeg 与 Playwright Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm --prefix /tmp/pw install --no-save playwright-core
+          /tmp/pw/node_modules/.bin/playwright-core install chromium --with-deps
+
+      - name: 渲染本分片帧序列并编码视觉无损中间段（CRF 16）
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+          PLAYWRIGHT_DIR: /tmp/pw/node_modules
+        run: |
+          node tools/render.mjs "$EP" frames \
+            --fps "$FPS" --workers 2 \
+            --from "${{ matrix.part.a }}" --to "${{ matrix.part.b }}"
+          mkdir -p /tmp/parts
+          OUT="/tmp/parts/part_${{ matrix.part.idx }}.mp4"
+          ffmpeg -hide_banner -loglevel error -y \
+            -framerate "$FPS" -start_number "${{ matrix.part.f0 }}" \
+            -i "$EP/out/frames/%06d.jpg" \
+            -frames:v "${{ matrix.part.n }}" \
+            -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -r "$FPS" \
+            "$OUT"
+          GOT=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$OUT" | tr -d ', \r')
+          echo "part_${{ matrix.part.idx }}: rendered $GOT / ${{ matrix.part.n }} frames ($(du -h "$OUT" | cut -f1))"
+          [ "$GOT" = "${{ matrix.part.n }}" ]
+          rm -rf "$EP/out/frames"
+
+      - name: 上传中间渲染段
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-part-${{ matrix.part.idx }}
+          path: /tmp/parts/part_${{ matrix.part.idx }}.mp4
+          retention-days: 2
+
+  package:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 释放 Runner 磁盘空间
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装 ffmpeg、Python 质检依赖与 Playwright Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy pillow
+          npm --prefix /tmp/pw install --no-save playwright-core
+          /tmp/pw/node_modules/.bin/playwright-core install chromium --with-deps
+
+      - name: 下载全部渲染中间段
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-part-*
+          merge-multiple: true
+          path: ${{ needs.plan.outputs.ep }}/out/parts
+
+      - name: 无损拼接全片画面并刷新双封面（如缺失）
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          EXPECTED: ${{ needs.plan.outputs.total_frames }}
+          PLAYWRIGHT_DIR: /tmp/pw/node_modules
+        run: |
+          LIST="$EP/out/parts/list.txt"
+          : > "$LIST"
+          for f in $(ls "$EP/out/parts"/part_*.mp4 | sort); do
+            printf "file '%s'\n" "$(basename "$f")" >> "$LIST"
+          done
+          ffmpeg -hide_banner -loglevel error -y \
+            -f concat -safe 0 -i "$LIST" -c:v copy "$EP/out/parts/full-video.mp4"
+          GOT=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$EP/out/parts/full-video.mp4" | tr -d ', \r')
+          echo "full-video.mp4: $GOT / $EXPECTED frames"
+          [ "$GOT" = "$EXPECTED" ]
+          if [ ! -f "$EP/out/cover.png" ] || [ ! -f "$EP/out/cover-4x3.png" ]; then
+            node tools/render.mjs "$EP" cover
+          fi
+
+      - name: 两遍分章（≤ 85 MiB）、无缝音轨、独立字幕与合并脚本
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+        run: |
+          bash tools/split_chapters.sh "$EP"
+          bash tools/make_join_helpers.sh "$EP"
+
+      - name: 经 90kHz MPEG-TS 无损合成精确 CFR 整条成片与 60fps 8Mbps 预览版
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+        run: |
+          NAME="${EP}-1080p${FPS}"
+          OUT="$EP/out"
+          MIX="$EP/assets/audio/mix.m4a"
+          TMP=$(mktemp -d)
+          VLIST="$TMP/vlist.txt"
+          : > "$VLIST"
+          N=$(ls "$OUT"/"$NAME"-第*段.mp4 | wc -l)
+          for i in $(seq 1 "$N"); do
+            CH="$OUT/$NAME-第${i}段.mp4"
+            TS="$TMP/v_${i}.ts"
+            ffmpeg -hide_banner -loglevel error -y -i "$CH" -map 0:v -c:v copy -bsf:v h264_mp4toannexb -f mpegts "$TS"
+            printf "file '%s'\n" "$TS" >> "$VLIST"
+          done
+          FULL="/tmp/${NAME}-完整.mp4"
+          PREVIEW="/tmp/${EP}-60fps-preview.mp4"
+          ffmpeg -hide_banner -loglevel error -y \
+            -f concat -safe 0 -i "$VLIST" -i "$MIX" \
+            -map 0:v -map 1:a -c copy -video_track_timescale 15360 -shortest \
+            -movflags +faststart "$FULL"
+          ffmpeg -hide_banner -loglevel error -y \
+            -i "$FULL" -r 60 \
+            -c:v libx264 -preset medium -b:v 8000k -maxrate 12000k -bufsize 16000k \
+            -profile:v high -pix_fmt yuv420p \
+            -c:a copy -movflags +faststart "$PREVIEW"
+          rm -rf "$TMP"
+          ls -lh "$FULL" "$PREVIEW"
+
+      - name: 云端自动化 S1 / S2 / S3 / S7 / S11 / S12 / S13 验收门禁
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+          EXPECTED: ${{ needs.plan.outputs.total_frames }}
+          PLAYWRIGHT_DIR: /tmp/pw/node_modules
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, tempfile
+          import numpy as np
+          from PIL import Image
+
+          ep = os.environ['EP']
+          fps = int(os.environ['FPS'])
+          expected = int(os.environ['EXPECTED'])
+          name = f"{ep}-1080p{fps}"
+          out_dir = os.path.join(ep, "out")
+          full_mp4 = f"/tmp/{name}-完整.mp4"
+          preview_mp4 = f"/tmp/{ep}-60fps-preview.mp4"
+          mix = os.path.join(ep, "assets", "audio", "mix.m4a")
+          tl = json.load(open(os.path.join(ep, "data", "timeline.json"), encoding="utf-8"))
+          sc = json.load(open(os.path.join(ep, "script.json"), encoding="utf-8"))
+          scenes = {s["id"]: s for s in tl["scenes"]}
+          dur = float(tl["duration"])
+
+          def ffprobe_val(path, sel, entry):
+              return subprocess.check_output([
+                  "ffprobe", "-v", "error", "-select_streams", sel,
+                  "-show_entries", entry, "-of", "csv=p=0", path
+              ]).decode().strip().rstrip(",")
+
+          def lap_var(p):
+              arr = np.asarray(Image.open(p).convert("L"), dtype=np.float64)
+              h, w = arr.shape
+              c = arr[(h - 540)//2:(h + 540)//2, (w - 960)//2:(w + 960)//2]
+              lap = c[:-2, 1:-1] + c[2:, 1:-1] + c[1:-1, :-2] + c[1:-1, 2:] - 4.0 * c[1:-1, 1:-1]
+              return float(np.var(lap))
+
+          # S1: 清晰度抽 5 帧比对原图拉普拉斯方差 > 0.5
+          sids = [s["id"] for s in tl["scenes"]]
+          pick = [sids[i] for i in sorted(set([0, len(sids)//4, len(sids)//2, (len(sids)*3)//4, max(0, len(sids)-2)]))]
+          times = [round((scenes[sid]["start"] + scenes[sid]["end"]) * 0.5, 2) for sid in pick]
+          subprocess.run(["node", "tools/render.mjs", ep, "stills", ",".join(map(str, times))], check=True)
+          tmp = tempfile.mkdtemp()
+          for sid, t in zip(pick, times):
+              raw = os.path.join(out_dir, "stills", f"t{t:07.2f}.png")
+              enc = os.path.join(tmp, f"enc_{sid}.png")
+              subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", full_mp4, "-frames:v", "1", enc], check=True)
+              ratio = lap_var(enc) / max(lap_var(raw), 1e-6)
+              print(f"S1 {sid:10s} @ {t:6.2f}s ratio={ratio:.3f}")
+              assert ratio > 0.5, f"S1 failed on {sid}: {ratio:.3f}"
+
+          # S2 & S11: 分段体积 <= 85 MiB + 精确帧数 + 120/1 CFR + 0ms 接缝
+          n_ch = len(sc.get("chapters", [])) + 1
+          ch_sum = 0
+          for i in range(1, n_ch + 1):
+              p = os.path.join(out_dir, f"{name}-第{i}段.mp4")
+              mb = os.path.getsize(p) / (1024 * 1024)
+              nf = int(ffprobe_val(p, "v:0", "stream=nb_frames"))
+              ch_sum += nf
+              print(f"S11 ch {i:2d}: {nf}f, {mb:.2f} MiB")
+              assert mb <= 85.0
+          m_frames = int(ffprobe_val(full_mp4, "v:0", "stream=nb_frames"))
+          m_fps = ffprobe_val(full_mp4, "v:0", "stream=avg_frame_rate")
+          print(f"S2 frames: chapters={ch_sum}, merged={m_frames}, expected={expected}, avg_fps={m_fps}")
+          assert ch_sum == expected and m_frames == expected and m_fps == f"{fps}/1"
+          subprocess.run(["python3", "tools/chapter_audio.py", ep, "--check"], check=True)
+
+          # S2 extra: 整条成片每处章节接缝与母带 mix.m4a 互相关对齐 <= 2 ms
+          def pcm16(path):
+              raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"])
+              return np.frombuffer(raw, dtype=np.float32)
+          j_pcm, ref_pcm = pcm16(full_mp4), pcm16(mix)
+          for cid in sc.get("chapters", []):
+              at = scenes[cid]["start"]
+              if at + 9 >= dur:
+                  continue
+              seg = ref_pcm[int((at + 2) * 16000):int((at + 7) * 16000)]
+              win = j_pcm[int((at + 0.5) * 16000):int((at + 8.5) * 16000)]
+              c = np.correlate(win, seg, "valid")
+              off = ((at + 0.5) + int(np.argmax(c)) / 16000 - (at + 2)) * 1000.0
+              print(f"S2 merged seam {cid:10s} @ {at:6.2f}s: {off:+.2f} ms")
+              assert abs(off) <= 2.0, f"S2 merged seam drift on {cid}: {off:+.2f} ms"
+
+          # S3: 有电影黑边的句子，检查底部黑边纯黑无字幕入侵
+          for ln in [tl["lines"][0], tl["lines"][len(tl["lines"]) // 2], tl["lines"][-1]]:
+              mid = (ln["start"] + ln["end"]) * 0.5
+              png = os.path.join(tmp, f"s3_{ln['id']}.png")
+              subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{mid:.3f}", "-i", full_mp4, "-frames:v", "1", png], check=True)
+              arr = np.asarray(Image.open(png).convert("RGB"))
+              if int(arr[:20, :, :].max()) <= 12:
+                  bot_max = int(arr[-120:, :, :].max())
+                  print(f"S3 letterbox check {ln['id']} @ {mid:.2f}s: bottom_120px_max={bot_max}")
+                  assert bot_max <= 12, f"S3 failed: subtitle bleed into bottom letterbox on {ln['id']}"
+
+          # S12: 60fps 8Mbps preview
+          p_fps = ffprobe_val(preview_mp4, "v:0", "stream=avg_frame_rate")
+          p_br = int(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", preview_mp4]).decode().strip().rstrip(",")) // 1000
+          print(f"S12 preview: avg_fps={p_fps}, bitrate={p_br} kbps")
+          assert p_fps == "60/1" and p_br >= 6500
+
+          # S7 / S13: leveltest + smoothtest + lintscript
+          subprocess.run(["node", "tools/leveltest.mjs", ep], check=True)
+          subprocess.run(["node", "tools/smoothtest.mjs", ep], check=True)
+          subprocess.run(["python3", "tools/lintscript.py", ep], check=True)
+          print("ALL CLOUD S1-S13 AUTOMATED GATES PASSED!")
+          PY
+
+      - name: 提交分段成片、字幕、双封面与合并脚本回仓库
+        if: ${{ github.event_name == 'push' || inputs.push_chapters == true }}
+        env:
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+        run: |
+          rm -rf "$EP/out/parts" "$EP/out/stills" "$EP/out/frames"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$EP/out/"
+          if ! git diff --cached --quiet; then
+            git commit -m "$EP: cloud rendered 1080p${FPS} chapters, gapless audio, covers, and S1-S13 verified"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:refs/heads/main
+          fi
+
+      - name: 发布完整版成片、60fps 预览、双封面与字幕到 GitHub Releases
+        if: ${{ github.event_name == 'push' || inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EP: ${{ needs.plan.outputs.ep }}
+          FPS: ${{ needs.plan.outputs.fps }}
+        run: |
+          NAME="${EP}-1080p${FPS}"
+          TAG="${EP}-full"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --target "main" \
+            --title "$EP 完整版（1080p${FPS} + 60fps 预览）" \
+            --notes "由 GitHub Actions 云端 20 路并行渲染并通过 S1–S13 自动自检。含无损 1080p${FPS} 整条成片、60fps 8Mbps 预览版、双封面与整条字幕。"
+          gh release upload "$TAG" --clobber \
+            "/tmp/${NAME}-完整.mp4" \
+            "/tmp/${EP}-60fps-preview.mp4" \
+            "$EP/out/${NAME}-完整.srt" \
+            "$EP/out/cover.png" \
+            "$EP/out/cover-4x3.png"

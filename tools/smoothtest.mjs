@@ -5,18 +5,18 @@
 //   最快转身 > 180°/秒；带方向的角加速度 > 1500°/s²（传送 / 硬切前后 0.05 秒不算）；
 //   相机位置的 jerk > JERK_MAX；晃动的竖直速度有跳变（尖角）；连着走的两段路之间速度掉到步速一半以下；
 //   我的挥剑没有 ≥ 2 帧蓄力、≥ 4 帧收势（swing 记录的 pre / post）；别的玩家腿 / 手臂角度的二阶差分有尖峰。
-import fs from 'fs'; import path from 'path';
-const ep = process.argv[2] || 'ep08-bedwars';
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+const ep = process.argv[2] || 'ep09-rpgcraft';
 const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
 const HZ = 120, DEG = 180 / Math.PI;
 // jerk：EP07 基线 129803 m/s³；设计要求至少降一个量级（≤ 12980），这里收紧到 4000
 const LIM = { turn: 180, acc: 1500, jerk: Number(process.env.JERK_MAX || 4000), bobDv: 0.25, chainDip: 0.5, pre: 2, post: 4, limbJump: 0.08 };
-const M = await import(path.resolve(ep, 'src/motion.js'));
+const M = await import(pathToFileURL(path.resolve(ep, 'src/motion.js')).href);
 const { Sim, sample, bobView } = M;
 const dir = path.resolve(ep, 'src/levels');
 let jobs = [];
 if (arg('level')) {
-  const mod = await import(path.join(dir, arg('level') + '.js'));
+  const mod = await import(pathToFileURL(path.join(dir, arg('level') + '.js')).href);
   const D = mod.DURATION;
   jobs.push({ id: arg('level'), G: mod.build(Sim, D + 1, { L: () => ({ start: 0, end: 0 }), w: () => 0, S: () => ({ start: 0, end: D }), t0: 0, t1: D }), t0: 0, t1: D });
 } else {
@@ -24,7 +24,7 @@ if (arg('level')) {
   const LINE = Object.fromEntries(TL.lines.map(l => [l.id, l])), SC = Object.fromEntries(TL.scenes.map(s => [s.id, s]));
   const w = (id, word) => { const ln = LINE[id], idx = ln.sub.indexOf(word); if (idx < 0) throw new Error(`no ${word} in ${id}`); return ln.start + (ln.end - ln.start) * ([...ln.sub.slice(0, idx)].length / [...ln.sub].length); };
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'lib.js' && f !== 'motiontest.js')) {
-    const mod = await import(path.join(dir, f)); const sc = SC[mod.SCENE]; if (!sc) continue;
+    const mod = await import(pathToFileURL(path.join(dir, f)).href); const sc = SC[mod.SCENE]; if (!sc) continue;
     if (arg('scene') && arg('scene') !== mod.SCENE) continue;
     const t0 = mod.T0 ? SC[mod.T0].start : sc.start, t1 = mod.T1 ? SC[mod.T1].end : sc.end;
     jobs.push({ id: f.slice(0, -3), G: mod.build(Sim, TL.duration + 1, { L: i => LINE[i], w, S: i => SC[i], t0: sc.start, t1: sc.end }), t0, t1 });
