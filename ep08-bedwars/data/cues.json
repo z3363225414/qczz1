@@ -145,67 +145,117 @@
   "scene": "mid"
  },
  {
-  "t": 140.25,
+  "t": 140.16666666666666,
   "sfx": "equip",
   "scene": "mid"
  },
  {
-  "t": 143.8,
+  "t": 143.70833333333334,
   "sfx": "coin",
   "scene": "mid"
  },
  {
-  "t": 153.16666666666666,
+  "t": 152.025,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 155.28333333333333,
+  "t": 154.3,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 155.58333333333334,
+  "t": 154.6,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 155.88333333333333,
+  "t": 154.9,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 156.18333333333334,
+  "t": 155.2,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 156.81666666666666,
+  "t": 155.8,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 156.94166666666666,
+  "t": 155.925,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.05833333333334,
+  "t": 156.05,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.175,
+  "t": 156.16666666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.29166666666666,
+  "t": 156.29166666666666,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.40833333333333,
+  "t": 156.41666666666666,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 156.53333333333333,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 156.65833333333333,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 156.78333333333333,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.075,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.15,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.225,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.3,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.375,
+  "sfx": "place",
+  "scene": "defend"
+ },
+ {
+  "t": 157.45,
   "sfx": "place",
   "scene": "defend"
  },
@@ -215,366 +265,316 @@
   "scene": "defend"
  },
  {
-  "t": 157.64166666666665,
+  "t": 157.6,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.75833333333333,
+  "t": 157.675,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 157.96666666666667,
+  "t": 157.75,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.05833333333334,
+  "t": 157.825,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.14166666666665,
+  "t": 157.9,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.225,
+  "t": 157.975,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.31666666666666,
+  "t": 158.05,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.4,
+  "t": 158.125,
   "sfx": "place",
   "scene": "defend"
  },
  {
-  "t": 158.48333333333332,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 158.575,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 158.65833333333333,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 158.74166666666667,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 158.83333333333334,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 158.91666666666666,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 159,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 159.09166666666667,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 159.175,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 159.25833333333333,
-  "sfx": "place",
-  "scene": "defend"
- },
- {
-  "t": 164.75833333333333,
+  "t": 163.60833333333332,
   "sfx": "ding",
   "scene": "defend"
  },
  {
-  "t": 169.286,
+  "t": 168.138,
   "sfx": "trap",
   "scene": "defend"
  },
  {
-  "t": 175.71599999999998,
+  "t": 175.04199999999997,
   "sfx": "swing",
   "scene": "defend"
  },
  {
-  "t": 175.766,
+  "t": 175.09199999999998,
   "sfx": "crit",
   "scene": "defend"
  },
  {
-  "t": 176.236,
+  "t": 175.56199999999998,
   "sfx": "swing",
   "scene": "defend"
  },
  {
-  "t": 176.286,
+  "t": 175.612,
   "sfx": "crit",
   "scene": "defend"
  },
  {
-  "t": 176.316,
+  "t": 175.642,
   "sfx": "ding",
   "scene": "defend"
  },
  {
-  "t": 182.87599999999998,
+  "t": 181.792,
   "sfx": "score",
   "name": "duel",
   "scene": "raid"
  },
  {
-  "t": 183.8,
+  "t": 182.71666666666667,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 184.575,
+  "t": 183.49166666666667,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 185.34166666666667,
+  "t": 184.25833333333333,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 186.11666666666667,
+  "t": 185.03333333333333,
   "sfx": "place",
   "scene": "raid"
  },
  {
-  "t": 198.952,
+  "t": 197.204,
   "sfx": "fireball",
   "scene": "raid"
  },
  {
-  "t": 199.37199999999999,
+  "t": 197.624,
   "sfx": "explode",
   "scene": "raid"
  },
  {
-  "t": 199.492,
+  "t": 197.744,
   "sfx": "fall",
   "scene": "raid"
  },
  {
-  "t": 206.332,
+  "t": 204.017,
   "sfx": "tnt_fuse",
   "scene": "raid"
  },
  {
-  "t": 211.052,
+  "t": 208.845,
   "sfx": "explode",
   "scene": "raid"
  },
  {
-  "t": 218.78333333333333,
+  "t": 216.74166666666667,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 219.03333333333333,
+  "t": 216.99166666666667,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 219.28333333333333,
+  "t": 217.24166666666667,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 219.53333333333333,
+  "t": 217.49166666666667,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 219.78333333333333,
+  "t": 217.74166666666667,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 219.93333333333334,
+  "t": 217.9,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 219.99166666666667,
+  "t": 217.95,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 220.24166666666667,
+  "t": 218.2,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 220.49166666666667,
+  "t": 218.45,
   "sfx": "swing",
   "scene": "raid"
  },
  {
-  "t": 220.54999999999998,
+  "t": 218.5,
   "sfx": "bed_break",
   "scene": "raid"
  },
  {
-  "t": 220.54999999999998,
+  "t": 218.5,
   "sfx": "break",
   "scene": "raid"
  },
  {
-  "t": 220.63,
+  "t": 218.58,
   "sfx": "shatter",
   "scene": "raid"
  },
  {
-  "t": 223.086,
+  "t": 221.048,
   "sfx": "rewind",
   "scene": "raid"
  },
  {
-  "t": 228.796,
+  "t": 226.759,
   "sfx": "score",
   "name": "duel",
   "scene": "counter"
  },
  {
-  "t": 231.044,
+  "t": 229.006,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 231.34400000000002,
+  "t": 229.306,
   "sfx": "swing",
   "scene": "counter"
  },
  {
-  "t": 231.394,
+  "t": 229.356,
   "sfx": "crit",
   "scene": "counter"
  },
  {
-  "t": 231.764,
+  "t": 229.726,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 232.31400000000002,
+  "t": 230.276,
   "sfx": "hit",
   "scene": "counter"
  },
  {
-  "t": 232.56400000000002,
+  "t": 230.526,
   "sfx": "fall",
   "scene": "counter"
  },
  {
-  "t": 237.38,
+  "t": 235.342,
   "sfx": "swell",
   "scene": "counter"
  },
  {
-  "t": 244.784,
+  "t": 242.74599999999998,
   "sfx": "score",
   "name": "peak",
   "scene": "final"
  },
  {
-  "t": 251.752,
+  "t": 249.715,
   "sfx": "whoosh",
   "scene": "final"
  },
  {
-  "t": 252.532,
+  "t": 250.495,
   "sfx": "pearl",
   "scene": "final"
  },
  {
-  "t": 263.36199999999997,
+  "t": 260.04699999999997,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 263.662,
+  "t": 260.347,
   "sfx": "swing",
   "scene": "final"
  },
  {
-  "t": 263.712,
+  "t": 260.397,
   "sfx": "crit",
   "scene": "final"
  },
  {
-  "t": 264.032,
+  "t": 260.717,
   "sfx": "hit",
   "scene": "final"
  },
  {
-  "t": 264.12199999999996,
+  "t": 260.80699999999996,
   "sfx": "swing",
   "scene": "final"
  },
  {
-  "t": 264.17199999999997,
+  "t": 260.85699999999997,
   "sfx": "crit",
   "scene": "final"
  },
  {
-  "t": 264.582,
+  "t": 261.267,
   "sfx": "swing",
   "scene": "final"
  },
  {
-  "t": 264.632,
+  "t": 261.317,
   "sfx": "crit",
   "scene": "final"
  },
  {
-  "t": 264.652,
+  "t": 261.337,
   "sfx": "kill",
   "scene": "final"
  },
  {
-  "t": 264.73199999999997,
+  "t": 261.417,
   "sfx": "ding",
   "scene": "final"
  },
  {
-  "t": 273.253,
+  "t": 269.938,
   "sfx": "confetti",
   "scene": "victory"
  },
  {
-  "t": 273.303,
+  "t": 269.988,
   "sfx": "score",
   "name": "outro",
   "scene": "victory"
  },
  {
-  "t": 274.053,
+  "t": 270.738,
   "sfx": "confetti",
   "scene": "victory"
  }
